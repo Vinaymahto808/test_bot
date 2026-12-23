@@ -1,0 +1,5 @@
+livekit-agents[groq,silero]==1.9.6
+livekit-plugins-openai==1.9.6
+livekit-plugins-noise-cancellation==0.3.3
+python-dotenv==1.2.4
+aiohttp==3.14.5

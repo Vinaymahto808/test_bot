@@ -1,0 +1,380 @@
+[
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-moti-nagar",
+  "name": "Galaxy Toyota Showroom & Service Center - Moti Nagar",
+  "category": "Sales",
+  "area": "Moti Nagar",
+  "address": "69/1A, TSG Complex 69, Najafgarh Rd, Moti Nagar Crossing",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110015",
+  "phones": [
+   "9643101006"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/PzWBg1SkdM5jMkYs8",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-moti-nagar"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-chattarpur",
+  "name": "Galaxy Toyota Showroom - Chattarpur",
+  "category": "Sales",
+  "area": "Chattarpur",
+  "address": "G1, Station Box Chattarpur Metro Station, Mehrauli-Gurgaon Rd",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110070",
+  "phones": [
+   "9313928302"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/nrSsWLSYPHyNeerG6",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-chattarpur"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-dwarka",
+  "name": "Galaxy Toyota Showroom - Dwarka",
+  "category": "Sales",
+  "area": "Dwarka",
+  "address": "Plot No. 23, Sector 20 Near Sector 9 Metro Station",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110077",
+  "phones": [
+   "9643102001"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:00 PM",
+  "map_url": "https://maps.app.goo.gl/serdQUiSnsrJt7zeA",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-dwarka"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-lajpat-nagar",
+  "name": "Galaxy Toyota Showroom - Lajpat Nagar",
+  "category": "Sales",
+  "area": "Lajpat Nagar",
+  "address": "Plot No 7, Ring Rd, near HDFC Bank, Nirmal Puri, Nirmal Colony, Block 2",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110024",
+  "phones": [
+   "9582940202"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/c1QGyTzaSR5omDsq8",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-lajpat-nagar"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-shalimar-place",
+  "name": "Galaxy Toyota Showroom - Shalimar",
+  "category": "Sales",
+  "area": "Shalimar District Centre",
+  "address": "A – Block, Plot – II, Shalimar District Centre, Outer Ring Road",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110088",
+  "phones": [
+   "9643100263"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/svfhr3gYi9ywyGcm8",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-shalimar-place"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-narela",
+  "name": "Galaxy Toyota Showroom - Narela",
+  "category": "Sales",
+  "area": "Narela",
+  "address": "Gali No 1, U-1, Safiabad Road, Near Water Tank, Shivaji Nagar, Gautam Colony, Narela",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110040",
+  "phones": [
+   "9999534551"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM (All days open)",
+  "map_url": "https://maps.app.goo.gl/mQy22m2smDCrxzjw7",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-narela"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-okhla",
+  "name": "Galaxy Toyota Showroom - Okhla",
+  "category": "Sales",
+  "area": "Okhla Industrial Estate",
+  "address": "F-84, Pocket F, Okhla Phase I, Okhla Industrial Estate",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110020",
+  "phones": [
+   "8373916483"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/JHrmGqYNG28sdHfV6",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-okhla"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-najafgarh",
+  "name": "Galaxy Toyota Showroom - Najafgarh",
+  "category": "Sales",
+  "area": "Najafgarh",
+  "address": "66, Najafgarh Rd, Indra Park, Masudabad",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110043",
+  "phones": [
+   "9266753380"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/oAwb2WymEbHfjRhs6",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-najafgarh"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-gokalpuri",
+  "name": "Galaxy Toyota Showroom - Gokalpuri",
+  "category": "Sales",
+  "area": "Gokalpuri",
+  "address": "Ground Floor KH No – 658, C-Block, Plot No – 2, Wazirabad Rd, Gokalpuri, Saboli",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110094",
+  "phones": [
+   "9599814008"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:00 PM",
+  "map_url": "https://maps.app.goo.gl/KL6F7kTNwS16fCfo7",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-gokalpuri"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-mundka",
+  "name": "Galaxy Toyota Showroom - Mundka",
+  "category": "Sales",
+  "area": "Mundka",
+  "address": "Khasra No. 87/2&9, Mundka industrial area",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110041",
+  "phones": [
+   "9599624698"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:00 PM",
+  "map_url": "https://maps.app.goo.gl/TVzkaKMpjz3Urqjb7",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-mundka"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-rajapuri",
+  "name": "Galaxy Toyota Showroom - Rajapuri",
+  "category": "Sales",
+  "area": "Rajapuri",
+  "address": "K-35, Main Rajapuri Rd, opposite Dwarka, Block RZ B, Sector 5, Matiala",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110059",
+  "phones": [
+   "9205589315"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/DcmjT7JAQbQN7KDU7",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-rajapuri"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-service-moti-nagar",
+  "name": "Galaxy Toyota Service Center - Moti Nagar",
+  "category": "Service",
+  "area": "Moti Nagar",
+  "address": "69/1A, TSG Complex, Najafgarh Rd, Moti Nagar Crossing",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110015",
+  "phones": [
+   "9643101006"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/spWEzjRrsqu88db78",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-service-moti-nagar"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-service-azadpur",
+  "name": "Galaxy Toyota Service Center - Azadpur",
+  "category": "Service",
+  "area": "Azadpur",
+  "address": "Plot No 5 GT Karnal Road, Rajasthan Udyog Nagar, Mutiny Memorial",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110033",
+  "phones": [
+   "9313928302"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/aA8MckK5fLmhgu479",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-service-azadpur"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-service-okhla",
+  "name": "Galaxy Toyota Service Center - Okhla",
+  "category": "Service",
+  "area": "Okhla Industrial Estate",
+  "address": "F-84, Pocket F, Okhla I, Okhla Industrial Estate",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110020",
+  "phones": [
+   "9582940202"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/ix1PcpUhCi6MQJMP9",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-service-okhla"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-service-narela",
+  "name": "Galaxy Toyota Service Center - Narela",
+  "category": "Service",
+  "area": "Narela",
+  "address": "D-10, Sector-A, DSIDC Industrial Area",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110040",
+  "phones": [
+   "9999534551"
+  ],
+  "email": null,
+  "hours": "09:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/addZGrZPDMdxuhrF8",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-service-narela"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "toyota-utrust-shalimar",
+  "name": "Toyota U-Trust - Shalimar Place",
+  "category": "UsedCars",
+  "area": "Shalimar Bagh",
+  "address": "Agarwal auto mall, Shalimar Place, Shalimar Place Site, Shalimar Bagh",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110088",
+  "phones": [
+   "9205582202"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/o2uLeQwdjNii2xJM8",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/toyota-utrust-shalimar"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "toyota-utrust-moti-nagar",
+  "name": "Toyota U-Trust - Moti Nagar",
+  "category": "UsedCars",
+  "area": "Moti Nagar",
+  "address": "69/1A, TSG Complex, Najafgarh Rd",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "pincode": "110015",
+  "phones": [
+   "9205582202"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/hauDfvKeuHAoKUq96",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/toyota-utrust-moti-nagar"
+ },
+ {
+  "business_unit": "galaxy_toyota",
+  "slug": "galaxy-toyota-moti-nagar-bodyshop",
+  "name": "Galaxy Toyota Bodyshop - Moti Nagar",
+  "category": "Bodyshop",
+  "area": "Moti Nagar",
+  "address": "Service 28 - DLF industrial area, Najafgarh Road",
+  "city": "Delhi",
+  "state": "Delhi",
+  "pincode": "110015",
+  "phones": [
+   "9643102001"
+  ],
+  "email": null,
+  "hours": "08:30 AM – 07:30 PM",
+  "map_url": "https://maps.app.goo.gl/APXZ8gUNTmaXDYmG7",
+  "active": true,
+  "source": "galaxytoyota.in api/locations.php",
+  "fetched": "2026-12-03",
+  "source_url": "https://www.galaxytoyota.in/locations/galaxy-toyota-moti-nagar-bodyshop"
+ }
+]

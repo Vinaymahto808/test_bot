@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+/* Keep the existing Tailwind v3 theme (colors, fonts, animations) in tailwind.config.ts. */
+@config "../tailwind.config.ts";
+
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background: linear-gradient(to bottom, transparent, rgb(var(--background-end-rgb)))
+    rgb(var(--background-start-rgb));
+}
+
+/* Tailwind v4 changed the default button cursor to "default"; keep v3 behavior. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+/* Lina card (Galaxy Toyota, 2026-12-20) */
+@keyframes lina-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes lina-ping { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes lina-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.lina-pulse { animation: lina-pulse 1.8s ease-in-out infinite; }
+@keyframes lina-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes lina-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lina-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.lina-eq > i { display: block; width: 3px; border-radius: 3px; background: currentColor; animation: lina-eq 0.9s ease-in-out infinite; }
+.lina-eq > i:nth-child(2) { animation-delay: -0.3s; } .lina-eq > i:nth-child(3) { animation-delay: -0.6s; } .lina-eq > i:nth-child(4) { animation-delay: -0.15s; }
+.lina-ping { animation: lina-ping 1.6s ease-out infinite; }
+.lina-sheet { animation: lina-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lina-in { animation: lina-fade 0.25s ease-out; }
+.lina-shimmer { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent); background-size: 200% 100%; animation: lina-shimmer 1.4s linear infinite; }
+.lina-noscroll::-webkit-scrollbar { display: none; } .lina-noscroll { scrollbar-width: none; }
+/* all-pages card (2026-12-21): video-first, glass over the video */
+@keyframes lina-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(235, 10, 30, 0.55); } 50% { box-shadow: 0 0 0 10px rgba(235, 10, 30, 0); } }
+.lina-glow { animation: lina-glow 1.8s ease-out infinite; }
+@keyframes lina-kb { 0% { transform: scale(1.04); } 100% { transform: scale(1.1); } }
+.lina-glass { background: rgba(14, 16, 19, 0.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+.lina-glass-l { background: rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+.lina-fadeup { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px); mask-image: linear-gradient(to bottom, transparent 0, #000 28px); }
