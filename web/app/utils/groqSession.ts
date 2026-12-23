@@ -232,17 +232,21 @@ export class GroqSession {
     let shown = false;
     const stale = () => turn !== this.turn || this.closed;
     try {
-      for (const req of reqs) {
-        const r = await req;
+      for (let idx = 0; idx < reqs.length; idx++) {
+        const r = await reqs[idx];
         if (stale()) return;
+        // Hold speaking across the fetch/decode gap between sentences (released by actual audio or clear()).
+        if (idx > 0 && this.voice.ahead < 0.05) this.voice.hold(450);
         if (!r?.ok || !r.body) continue;
         const reader = r.body.getReader();
+        let gotAny = false;
         for (;;) {
           const { done, value } = await reader.read();
           if (stale()) { void reader.cancel().catch(() => {}); return; }
           if (done) break;
           if (!value?.length) continue;
-          if (!shown) { shown = true; this.ev.onBot(text); }   // the text appears with her first word, like Gemini's transcript
+          if (!gotAny) { gotAny = true; this.voice.hold(0); } // real audio is arriving
+          if (!shown) { shown = true; this.ev.onBot(text); }   // the text appears with her first word
           this.voice.pushBytes(value, 24000);
         }
       }
@@ -252,9 +256,14 @@ export class GroqSession {
     if (!shown) this.ev.onBot(text);   // no voice at all: at least the text
     const wait = () => {
       if (stale()) return;
-      if (this.voice.ahead > 0.05) { setTimeout(wait, 150); return; }
-      this.busy = false;
-      this.ev.onBotDone();
+      // Wait for the audible tail (delay node) to finish, not just scheduled analyser audio.
+      if (this.voice.ahead > 0.01) { setTimeout(wait, 80); return; }
+      setTimeout(() => {
+        if (stale()) return;
+        if (this.voice.ahead > 0.01) { wait(); return; }
+        this.busy = false;
+        this.ev.onBotDone();
+      }, 180); // allow the 150ms delay-node tail to play out
     };
     wait();
   }

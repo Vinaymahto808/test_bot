@@ -44,11 +44,11 @@
     "box-shadow:0 12px 32px rgba(0,0,0,.30),0 0 0 2px #fff;" +
     "transition:right .45s " + EASE + ",bottom .45s " + EASE + ",width .45s " + EASE + ",height .45s " + EASE + ",border-radius .45s " + EASE + ",transform .45s " + EASE + ",opacity .35s ease,box-shadow .3s}" +
     "#pb-p.enter{opacity:0;transform:translateY(24px) scale(.9)}" +
-    "#pb-p.left{right:calc(var(--pb-r,0px) + var(--pb-vw,100vw) - var(--tw) - 12px)}" +
+    "#pb-p.left{right:auto;left:12px}" +
     "#pb-p.drag{transition:none}" +
     "#pb-p.full{right:calc(var(--pb-r,0px) + 22px);bottom:calc(var(--pb-k,0px) + 22px);width:min(380px,calc(var(--pb-vw,100vw) - 44px));height:min(640px,calc(var(--pb-vh,100vh) - 44px));border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}" +
     "@media (max-width:560px){#pb-p.full{right:var(--pb-r,0px);bottom:var(--pb-k,0px);width:var(--pb-vw,100vw);height:min(68dvh,640px,calc(var(--pb-vh,100dvh) - 12px));border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.28)}}" +
-    "@media (min-width:561px){#pb-p{--tw:124px;--th:180px;right:calc(var(--pb-r,0px) + 22px)}#pb-p.left{right:calc(var(--pb-r,0px) + var(--pb-vw,100vw) - var(--tw) - 22px)}}" +
+    "@media (min-width:561px){#pb-p{--tw:124px;--th:180px;right:calc(var(--pb-r,0px) + 22px)}#pb-p.left{right:auto;left:22px}}" +
     "#pb-p iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}" +
     "#pb-p .ov{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;color:#fff;font:15px/1.4 system-ui,sans-serif;background:#0e1013;transition:opacity .4s}" +
     "#pb-p .ov.hide{opacity:0;pointer-events:none}" +
@@ -699,7 +699,7 @@
 
     panel = document.createElement("div");
     panel.id = "pb-p";
-    panel.className = "enter" + (saved && saved.left ? " left" : "");
+    panel.className = "enter" + (saved && saved.left === false ? "" : " left");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", NAME + ", Galaxy Toyota virtual assistant");
     frame = document.createElement("iframe");
@@ -746,7 +746,7 @@
     });
 
     bub = document.createElement("div");
-    bub.id = "pb-bub"; bub.className = "off" + (saved && saved.left ? " left" : "");
+    bub.id = "pb-bub"; bub.className = "off" + (saved && saved.left === false ? "" : " left");
     bub.setAttribute("role", "button"); bub.tabIndex = 0;
     bub.setAttribute("aria-label", NAME + " ka message. Tap karke baat karein");
     bub.innerHTML = '<div class="hd"><span></span>' + ICON_TICK + '<small>· Galaxy Toyota</small></div><p class="tx"></p><div class="cta"></div>' +

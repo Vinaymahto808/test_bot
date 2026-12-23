@@ -95,8 +95,9 @@ export class NehaVoice {
     src.buffer = buf;
     src.connect(this.an);
     const now = this.ctx.currentTime;
-    // a small lead on the first chunk of a reply, so the next chunks arrive before they are needed (no clicks)
-    if (this.next < now + 0.02) this.next = now + 0.12;   // a streamed sentence: room for the next chunk to arrive
+    // A small lead on the first chunk of a reply so the next chunks arrive before they are needed (no clicks).
+    // Keep it short to reduce start latency (sound is also delayed by LEAD for lip-sync lookahead).
+    if (this.next < now + 0.02) this.next = now + 0.08;
     src.start(this.next);
     this.next += buf.duration;
     this.sources.add(src);
@@ -163,6 +164,7 @@ export class NehaVoice {
 
   /** Barge-in: stop what is playing and drop the rest. */
   clear() {
+    this.holdUntil = 0;
     for (const s of this.sources) { try { s.stop(); } catch {} }
     this.sources.clear();
     // what already sits in the lip look-ahead delay must not be heard either: silent until it has drained
@@ -176,14 +178,31 @@ export class NehaVoice {
   }
 
   private tick() {
-    let on = this.next > this.ctx.currentTime + 0.03;
+    // Analyser sits before the delay node, so it sees audio LEAD seconds before speakers.
+    // Keep "speaking" true for the audible tail (delay buffer) so the mouth doesn't close early.
+    const analyserOn = this.next > this.ctx.currentTime + 0.03;
+    const audibleOn = this.next + NehaVoice.LEAD > this.ctx.currentTime + 0.03;
+    let on = audibleOn || performance.now() < this.holdUntil;
     if (this.live) {
       const now = performance.now();
       if (this.level() > 0.03) this.lastLoud = now;
-      on = on || now - this.lastLoud < 400;   // short pauses between words are still "speaking"
+      // A live WebRTC track has no scheduled-ahead buffer; use loudness with a short hangover.
+      on = on || now - this.lastLoud < 280;
     }
     if (on !== this.talking) { this.talking = on; this.onSpeaking(on); }
+    this._analyserOn = analyserOn;
   }
+
+  /** Keep "speaking" alive briefly across sentence gaps (cleared on barge-in/clear). */
+  private holdUntil = 0;
+  hold(ms = 300) {
+    if (ms <= 0) { this.holdUntil = 0; this.tick(); return; }
+    this.holdUntil = Math.max(this.holdUntil, performance.now() + ms);
+  }
+
+  // True while scheduled audio is still feeding the analyser (ahead of the delayed speakers).
+  private _analyserOn = false;
+  get analyserActive(): boolean { return this._analyserOn || this.talking; }
 
   close() {
     if (this.live) { this.live.src.disconnect(); this.live.el.srcObject = null; this.live = null; }
