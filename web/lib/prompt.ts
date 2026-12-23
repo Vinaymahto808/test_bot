@@ -23,6 +23,33 @@ export function pageOnly(key: string): { text: string; rules: string[] } | null 
   }
 }
 
+/**
+ * Speed (2026-12-23): the page knowledge goes into every turn of every engine, and Groq's free tier allows 8,000 tokens a
+ * minute per model. The same facts in fewer tokens: no repeated spec lines (engine, transmission, mileage, warranty, seats
+ * and fuel are already in the summary above them), no list of the page's buttons, the price table on one line, no bold.
+ */
+function compactKb(md: string): string {
+  const dup = /^- \*\*(Engine|Transmission|Fuel Type|Mileage|Seating Capacity|Manufacturer Warranty):\*\*/;
+  const out: string[] = [];
+  let section = "";
+  const prices: string[] = [];
+  for (const raw of md.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (/^#{2,3} /.test(line)) section = line.replace(/^#+ /, "");
+    if (/^Source:/.test(line) || /^### FAQs:/.test(line)) continue;
+    if (section === "Book / enquire" && !/WhatsApp:/.test(line) && !/^## /.test(line)) continue;
+    if (section === "Specifications" && dup.test(line)) continue;
+    const row = line.match(/^\| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|$/);
+    if (row) { if (!/^(Variant|---)/.test(row[1])) prices.push(`${row[1]} ${row[2]} ${row[3].replace(/₹| Lakh/g, "")}`); continue; }
+    if (/^\|/.test(line)) continue;
+    if (prices.length && !row) { out.push(`(in ₹ lakh) ${prices.join(", ")}`); prices.length = 0; }
+    if (!line && !out[out.length - 1]) continue;
+    out.push(line.replace(/\*\*/g, ""));
+  }
+  if (prices.length) out.push(`(in ₹ lakh) ${prices.join(", ")}`);
+  return out.join("\n").trim();
+}
+
 export function promptFor(key: string): string {
   const pg = getPage(key);
   if (!pg) return avatar.initialPrompt;
@@ -32,26 +59,12 @@ export function promptFor(key: string): string {
       .replace("- Before saying any Galaxy Toyota fact (", "- Except for facts written in the PAGE KNOWLEDGE below, before saying any Galaxy Toyota fact (")
       .replace(/When the conversation starts, your first message is exactly: "[^"]*"/,
       `THIS PAGE: the customer is on ${pg.url}, the ${pg.topic} offer page. Your main topic is the ${pg.topic} and this page ` +
-      `(its offer, variants, prices, mileage, features, colours, EMI, test drive, booking, showrooms). OTHER QUESTIONS (owner 2026-12-23: "Hyryder ke alawa dusra puchein to bhi answer do"): never refuse and never only ` +
-      `deflect. Give a real, short answer first, then bring the talk back to the ${pg.label} with one short question. ` +
-      `(1) Any other Toyota car (Fortuner, Innova Hycross, Innova Crysta, Glanza, Taisor, Rumion, Camry, Hilux, Legender, ` +
-      `Vellfire, Land Cruiser): call toyota_info and say its answer (prices, mileage, EMI, features, offers), exactly as it ` +
-      `returns them; then offer a test drive or a quote. (2) Galaxy Toyota questions (service, insurance, exchange, finance, ` +
-      `U-Trust used cars, documents, showroom timings, accessories): call toyota_info, or kb_search if it has no answer, and say it. ` +
-      `(3) General car questions (what is a hybrid, petrol vs CNG, driving or maintenance tips, RTO, insurance basics): answer ` +
-      `briefly from general knowledge, without dealership figures you did not get from a tool. (4) A competitor car (Creta, ` +
-      `Seltos, Grand Vitara, Brezza and others) or "which is better": never criticise it and never state its prices or specs; give ` +
-      `the ${pg.label}'s 1-2 real strengths from the PAGE KNOWLEDGE and offer a test drive. (5) Small talk and general questions ` +
-      `(how are you, a joke, simple general knowledge): answer warmly in one line. You have no live internet: for weather, ` +
-      `scores, news or today's prices say so kindly instead of guessing. (6) Only for things far from cars and the customer's ` +
-      `needs (writing code, homework, medical or legal advice) say politely that you are Galaxy Toyota's car assistant. ` +
-      `Connecting a call to a showroom is fine. When you ask the customer something use the plain respectful form ` +
-      `(aap jaanna chahenge), never "chahti hain" for the customer. ` +
+      `(offer, variants, prices, mileage, features, colours, EMI, test drive, booking, showrooms). OTHER QUESTIONS: never refuse and never only deflect; give a real short answer, then one short question back to the ${pg.label}. Other Toyota cars and Galaxy Toyota services (service, insurance, exchange, finance, U-Trust, timings, accessories): call toyota_info (or kb_search) and say its answer. General car questions (hybrid, petrol vs CNG, maintenance, a noise or problem in the car): answer briefly from general knowledge, no dealership figures without a tool, and offer the service team. A competitor or \"which is better\": never criticise it or state its prices or specs; give 1-2 ${pg.label} strengths and offer a test drive. Small talk: one warm line. No live internet: for weather, news or scores say so kindly. Only code, homework, medical or legal requests: say you are Galaxy Toyota's car assistant. Ask the customer in the plain respectful form (aap jaanna chahenge). ` +
       `PAGE KNOWLEDGE (below) is your first source: say facts written there directly, exactly as written, without a tool. ` +
       `Prices there are ex-showroom Delhi: say "ex-showroom". For offers say "T&C apply". Only when the answer is not in it, ` +
       `call toyota_info about the ${pg.label}. Rules:\n- ${only.rules.join("\n- ")}\n` +
       `When the conversation starts, your first message is exactly: "Hi! Main ${avatar.name} hoon. ${pg.hello}"\n\n` +
-      `--- PAGE KNOWLEDGE (${pg.url}) ---\n${only.text}\n--- END PAGE KNOWLEDGE ---`);
+      `--- PAGE KNOWLEDGE (${pg.url}) ---\n${compactKb(only.text)}\n--- END PAGE KNOWLEDGE ---`);
   }
   return avatar.initialPrompt
     .replace("- Before saying any Galaxy Toyota fact (", "- Except for facts written in the PAGE CONTENT below, before saying any Galaxy Toyota fact (")

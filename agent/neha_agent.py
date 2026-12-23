@@ -53,6 +53,8 @@ from livekit.agents import (  # noqa: E402
 )
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS  # noqa: E402
 from livekit.plugins import groq, silero  # noqa: E402
+from livekit.agents import stt as lk_stt  # noqa: E402
+
 
 log = logging.getLogger("neha-agent")
 
@@ -63,7 +65,10 @@ SARVAM_URL = "https://api.sarvam.ai/text-to-speech/stream"
 AGENT_KEY = os.getenv("NEHA_AGENT_KEY", "")
 # same order as app/api/groq/chat: qwen is the quickest with good spoken Hinglish; gpt-oss-20b when its quota is used up
 MODELS = [m.strip() for m in os.getenv("GROQ_MODELS", "qwen/qwen3.8-27b,openai/gpt-oss-20b,openai/gpt-oss-120b").split(",") if m.strip()]
-STT_PROMPT = "Haan ji, Hyryder ka offer kya hai, mileage kitna hai, on-road price batao, test drive book karni hai, EMI kitni banegi."
+# 2026-12-23 test: the old hint turned "10-12 lakh" into Arabic letters; this one (a whole Hinglish sentence with the
+# numbers and car words customers use) got all 7 test questions right
+STT_PROMPT = ("Haan ji, mujhe 10-12 lakh ke budget mein family car chahiye. Hyryder ka mileage, on-road price, test drive, "
+              "service, brake, SUV, EMI kitni banegi?")
 
 # the same filter as the browser's isNoiseText (app/utils/groqSession.ts): Whisper's inventions on noise are not questions
 _NOISE = re.compile(r"^(you|uh+|um+|hmm+|ah+|oh+|music|applause|silence|bye bye|thank you|thanks)$")
@@ -75,6 +80,63 @@ def is_noise_text(t: str) -> bool:
     if len(s) < 2 or re.match(r"^[\[(].*[\])]$", s) or _NOISE.match(s) or _JUNK.search(s):
         return True
     return "98104" in s or s == STT_PROMPT.lower().rstrip(".")
+
+
+# ---------------------------------------------------------------- hearing (2026-12-23)
+# Root cause of "she stops hearing / samajh nahi pai": Groq's free Whisper allows 100 requests a DAY per model; after
+# that every sentence failed (429) and she heard nothing. Sarvam saaras:v3 (codemix: Hindi, English and Hinglish in one
+# line) got all 11 test questions right in 0.3-0.5 s, also with horn noise, so it hears first; the two Groq Whisper models
+# (each with its own daily 100) are the backups. A failing service is left at once, without retries.
+class SarvamSTT(lk_stt.STT):
+    def __init__(self) -> None:
+        super().__init__(capabilities=lk_stt.STTCapabilities(streaming=False, interim_results=False))
+        self._http: aiohttp.ClientSession | None = None
+
+    @property
+    def model(self) -> str:
+        return os.getenv("SARVAM_STT_MODEL", "saaras:v3")
+
+    @property
+    def provider(self) -> str:
+        return "sarvam"
+
+    async def _recognize_impl(self, buffer, *, language=None, conn_options: APIConnectOptions) -> lk_stt.SpeechEvent:
+        if self._http is None:
+            self._http = utils.http_context.http_session()
+        wav = rtc.combine_audio_frames(buffer).to_wav_bytes()
+        form = aiohttp.FormData()
+        form.add_field("file", wav, filename="a.wav", content_type="audio/wav")
+        form.add_field("model", self.model)
+        form.add_field("language_code", "unknown")
+        if self.model.startswith("saaras"):
+            # translit: Hindi in Roman letters ("Mujhe das baarah lakh ke budget mein..."), the script she answers in;
+            # codemix gave Devanagari and her replies then mixed scripts (test 2026-12-23)
+            form.add_field("mode", os.getenv("SARVAM_STT_MODE", "translit"))
+        try:
+            async with self._http.post("https://api.sarvam.ai/speech-to-text", data=form,
+                                       headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]},
+                                       timeout=aiohttp.ClientTimeout(total=conn_options.timeout + 5)) as r:
+                if r.status != 200:
+                    raise APIConnectionError(f"sarvam stt {r.status}")
+                j = await r.json()
+        except APIConnectionError:
+            raise
+        except Exception as e:
+            raise APIConnectionError(f"sarvam stt: {type(e).__name__}") from e
+        return lk_stt.SpeechEvent(type=lk_stt.SpeechEventType.FINAL_TRANSCRIPT,
+                                  alternatives=[lk_stt.SpeechData(text=str(j.get("transcript", "")).strip(),
+                                                                  language=str(j.get("language_code") or "hi-IN"))])
+
+
+def hearing(vad) -> lk_stt.STT:
+    order = [x.strip() for x in os.getenv("NEHA_STT_ORDER", "sarvam,groq,groq-v3").split(",") if x.strip()]
+    made = {"sarvam": lambda: SarvamSTT() if os.getenv("SARVAM_API_KEY") else None,
+            "groq": lambda: groq.STT(model="whisper-large-v3-turbo", language="hi", prompt=STT_PROMPT),
+            "groq-v3": lambda: groq.STT(model="whisper-large-v3", language="hi", prompt=STT_PROMPT)}
+    stts = [s for s in (made[k]() for k in order if k in made) if s is not None]
+    if len(stts) == 1:
+        return stts[0]
+    return lk_stt.FallbackAdapter(stts, vad=vad, attempt_timeout=6.0, max_retry_per_stt=0, retry_interval=0.5)
 
 
 # ---------------------------------------------------------------- her voice: the helper's streamed Sarvam PCM16 24 kHz
@@ -130,12 +192,48 @@ class HelperStream(tts.ChunkedStream):
             raise APIConnectionError(f"voice helper: {type(e).__name__}") from e
 
 
+def _lakh(a: str, b: str | None) -> str:
+    h = round(float("0." + b) * 100) if b else 0
+    return f"{a} lakh {h} hazaar" if h else f"{a} lakh"
+
+
+def say_fix(t: str) -> str:
+    """Pronunciation (owner 2026-12-23: "Hyryder ko 'hi-reader' bol rahi hai ... hard-coded kar do"). Only what the voice
+    reads changes; the chat shows the words as written. Each rule was checked by a Sarvam round trip (speak, then
+    transcribe): "Hyryder" in English came back "hi-ridder", "High Rider" came back right; "km/l" was "kilometre by L",
+    "T&C" "T N C", "10.99 Lakh" "das dashamlav nau nau lakh". Same rules as lib/sayfix.ts in the app."""
+    t = re.sub(r"\b(?:Hyryder|Hyrider|Hyrydr|Hairaider|Hi-?rider)\b", "High Rider", t, flags=re.I)
+    t = re.sub(r"(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac|L)\b\s*[-–]\s*(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac|L)\b",
+               lambda m: f"{_lakh(m[2], m[3])} se {_lakh(m[5], m[6])}{' rupaye' if m[1] else ''} tak", t, flags=re.I)
+    t = re.sub(r"(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac)\b",
+               lambda m: f"{_lakh(m[2], m[3])}{' rupaye' if m[1] else ''}", t, flags=re.I)
+    t = re.sub(r"₹\s?([\d,]+)", r"\1 rupaye", t)
+    t = re.sub(r"\bkm\s*/\s*l(?:itre|iter)?\b", "km per litre", t, flags=re.I)
+    t = re.sub(r"\bkm\s*/\s*kg\b", "km per kg", t, flags=re.I)
+    t = re.sub(r"\bkm\s*/\s*h(?:r)?\b", "km per hour", t, flags=re.I)
+    t = re.sub(r"\bT\s*&\s*C\b", "terms and conditions", t, flags=re.I)
+    t = re.sub(r"(\d)\.(\d+)", r"\1 point \2", t)
+    t = re.sub(r"(\d)\s*%", r"\1 percent", t)
+    return re.sub(r"\s*&\s*", " and ", t)
+
+
 def spoken(t: str) -> str:
-    """What is read aloud: no markdown, brackets, emojis or thinking tags (as app/api/groq/chat clean())."""
+    """What is read aloud: no markdown, brackets, emojis or thinking tags (as app/api/groq/chat clean()), pronunciation fixed."""
     t = re.sub(r"<think>[\s\S]*?</think>", "", t)
     t = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", t)
     t = re.sub(r"[*_#`\"“”]", "", t)
-    return re.sub(r"\s+", " ", t).strip()
+    return say_fix(re.sub(r"\s+", " ", t).strip())
+
+
+# English or Hindi (2026-12-23 test: English questions got Hinglish answers although the prompt says to match): an
+# all-Roman line with no Hindi word is English, and that turn gets a one-line instruction to answer in English
+_HINDI_WORDS = re.compile(r"\b(hai|hain|ka|ki|ke|ko|mein|mujhe|kya|kitna|kitni|nahi|aap|batao|bataiye|karo|karna|karni|chahiye|"
+                          r"kaisi|kaisa|wala|wali|par|se|aur|bhi|haan|ji|mera|meri|hum|kab|kahan|kyun|dena|lena|baat)\b", re.I)
+
+
+def is_english(t: str) -> bool:
+    words = re.findall(r"[A-Za-z']+", t or "")
+    return len(words) >= 3 and all(ord(c) < 128 for c in t) and not _HINDI_WORDS.search(t)
 
 
 # ---------------------------------------------------------------- Neha
@@ -209,6 +307,8 @@ class Neha(Agent):
         if is_noise_text(new_message.text_content or ""):
             log.info("noise text ignored")
             raise StopResponse()
+        if is_english(new_message.text_content or ""):
+            turn_ctx.add_message(role="system", content="The customer spoke English: answer this in English only.")
 
 
 async def app_config(car: str) -> dict:
@@ -272,7 +372,22 @@ async def entrypoint(ctx: JobContext) -> None:
 
     def groq_session() -> AgentSession:
         # a model that is rate-limited (Groq free tier) is left at once for the next one, and the session stays on it
-        brains = [groq.LLM(model=m, temperature=0.5, max_completion_tokens=400, max_retries=0) for m in MODELS]
+        # 2026-12-23 speed: gpt-oss "thinks" before it speaks (750 characters of reasoning by default, measured): low
+        # effort keeps the first word at ~0.4-0.8 s; qwen does not think at all
+        def effort(m: str) -> dict:
+            return {"reasoning_effort": "low"} if "gpt-oss" in m else ({"reasoning_effort": "none"} if "qwen" in m else {})
+        brains = [groq.LLM(model=m, temperature=0.5, max_completion_tokens=400, max_retries=0, **effort(m)) for m in MODELS]
+        # 2026-12-23: Groq's free tier gives each model only 100 answers a day and 8,000 tokens a minute (~3 answers a
+        # minute with Neha's prompt). Gemini Flash-Lite (the app's existing GEMINI_API_KEY, free tier) answers when all
+        # Groq models are busy: first word ~1 s in the test, with correct Hyryder facts
+        gkey = os.getenv("GEMINI_API_KEY", "").strip()
+        if gkey:
+            import openai as _oa
+            from livekit.plugins import openai as lk_openai
+            gclient = _oa.AsyncClient(api_key=gkey, base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                                      max_retries=0, timeout=10.0)
+            for m in [x.strip() for x in os.getenv("GEMINI_MODELS", "gemini-3.1-flash-lite").split(",") if x.strip()]:
+                brains.append(lk_openai.LLM(model=m, client=gclient, temperature=0.5, max_completion_tokens=400))
         # owner 2026-12-23: Cerebras (free tier, its own per-minute limit) after the Groq models, only when
         # CEREBRAS_API_KEY is in .env.local; the key is never printed
         ckey = os.getenv("CEREBRAS_API_KEY", "").strip()
@@ -284,8 +399,9 @@ async def entrypoint(ctx: JobContext) -> None:
                 brains.append(lk_openai.LLM.with_cerebras(model=m, client=cclient, temperature=0.5))
         return AgentSession(
             vad=ctx.proc.userdata["vad"],
-            stt=groq.STT(model="whisper-large-v3-turbo", language="hi", prompt=STT_PROMPT),
-            llm=llm.FallbackAdapter(brains, attempt_timeout=6.0, first_token_timeout=4.0, max_retry_per_llm=0, sticky=True)
+            stt=hearing(ctx.proc.userdata["vad"]),
+            # a brain that has not started its answer in 2.5 s is skipped (was 4 s: a slow or queued model meant silence)
+            llm=llm.FallbackAdapter(brains, attempt_timeout=6.0, first_token_timeout=2.5, max_retry_per_llm=0, sticky=True)
             if len(brains) > 1 else brains[0],
             tts=HelperTTS(),
             turn_handling={
@@ -295,7 +411,8 @@ async def entrypoint(ctx: JobContext) -> None:
                 # it was only noise (no words), she carries on with what she was saying
                 "interruption": {"enabled": True, "mode": "vad", "min_duration": 0.5,
                                  "resume_false_interruption": True, "false_interruption_timeout": 1.0},
-                "preemptive_generation": {"enabled": True},
+                # off 2026-12-23: the early guess doubled tokens per turn and hit Groq free 8k TPM (English turns always redid it)
+                "preemptive_generation": {"enabled": os.getenv("NEHA_PREEMPTIVE", "0") == "1"},
             },
         )
 
@@ -370,7 +487,10 @@ async def entrypoint(ctx: JobContext) -> None:
         except Exception:
             pass
         await begin("groq", hist)
-        state["session"].say("Sorry, ek second ki dikkat thi. Ab boliye, main sun rahi hoon.", add_to_chat_ctx=False)
+        # only when the customer had already said something (2026-12-23 test: OpenAI failed before the first word, and
+        # this line cut her recorded greeting for nothing)
+        if any(getattr(m, "role", "") == "user" for m in getattr(hist, "items", [])):
+            state["session"].say("Sorry, ek second ki dikkat thi. Ab boliye, main sun rahi hoon.", add_to_chat_ctx=False)
 
     try:
         s2s_ok = brain == "s2s" and time.monotonic() >= S2S_DOWN_UNTIL[0]

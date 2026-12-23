@@ -152,6 +152,15 @@ export class NehaVoice {
     return Math.min(1, Math.sqrt(e / this.buf.length) * 4);
   }
 
+  /** One voice at a time (2026-12-23): the LiveKit engine plays her live track, but a sentence played from a buffer (the
+   *  recorded greeting, a Groq sentence from before the switch) could still be sounding when the customer speaks or her
+   *  live reply starts: two voices at once. This stops only those buffered sentences; the live track is untouched. */
+  stopBuffered(): boolean {
+    if (!this.sources.size && this.next <= this.ctx.currentTime) return false;
+    this.clear();
+    return true;
+  }
+
   /** Barge-in: stop what is playing and drop the rest. */
   clear() {
     for (const s of this.sources) { try { s.stop(); } catch {} }

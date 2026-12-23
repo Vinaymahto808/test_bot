@@ -61,11 +61,16 @@ export class LkSession {
     if (mine) {
       if (reader.info.attributes?.["lk.transcription_final"] === "false") { await reader.readAll(); return; }
       const t = (await reader.readAll()).trim();
-      if (t) { console.info(`[lk] heard: ${t}`); this.ev.onUser(t); }
+      if (t) {
+        console.info(`[lk] heard: ${t}`);
+        if (this.voice.stopBuffered()) console.info("[lk] stopped the greeting: the customer spoke");
+        this.ev.onUser(t);
+      }
       return;
     }
     let all = "";
     console.info("[lk] her reply starts");
+    if (this.voice.stopBuffered()) console.info("[lk] stopped buffered audio before her live reply");
     for await (const piece of reader) {
       if (this.closed) return;
       all += piece;

@@ -241,6 +241,9 @@ export default function LinaCard(p: Props) {
             <span className="lina-glass flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium ring-1 ring-white/15">
               {p.speaking ? (
                 <><span className="lina-eq flex h-3.5 items-center gap-[3px] text-[#22c55e]"><i style={{ height: 14 }} /><i style={{ height: 14 }} /><i style={{ height: 14 }} /><i style={{ height: 14 }} /></span>Bol rahi hain</>
+              ) : p.error?.startsWith("Mic ki permission") ? (
+                // 2026-12-23: with the mic blocked she cannot hear, so the pill must not say "Sun rahi hoon"
+                <>⌨️ Neeche type karke poochiye</>
               ) : (
                 <><span className="relative flex h-2.5 w-2.5"><span className="lina-ping absolute inset-0 rounded-full bg-[#eb0a1e]" /><span className="relative h-2.5 w-2.5 rounded-full bg-[#eb0a1e]" /></span>Sun rahi hoon — boliye</>
               )}

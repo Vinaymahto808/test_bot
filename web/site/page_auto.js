@@ -39,16 +39,16 @@
   var css = document.createElement("style");
   css.textContent =
     // --pb-b: distance from the bottom (the site's own sticky bar + safe area), --pb-y: where the visitor dragged it
-    "#pb-p{--tw:104px;--th:150px;position:fixed;z-index:2147483002;right:12px;bottom:calc(var(--pb-b,12px) + var(--pb-y,0px));" +
+    "#pb-p{--tw:104px;--th:150px;position:fixed;z-index:2147483002;right:calc(var(--pb-r,0px) + 12px);bottom:calc(var(--pb-b,12px) + var(--pb-k,0px) + var(--pb-y,0px));" +
     "width:var(--tw);height:var(--th);border-radius:18px;overflow:hidden;background:#0e1013;" +
     "box-shadow:0 12px 32px rgba(0,0,0,.30),0 0 0 2px #fff;" +
     "transition:right .45s " + EASE + ",bottom .45s " + EASE + ",width .45s " + EASE + ",height .45s " + EASE + ",border-radius .45s " + EASE + ",transform .45s " + EASE + ",opacity .35s ease,box-shadow .3s}" +
     "#pb-p.enter{opacity:0;transform:translateY(24px) scale(.9)}" +
-    "#pb-p.left{right:calc(100vw - var(--tw) - 12px)}" +
+    "#pb-p.left{right:calc(var(--pb-r,0px) + var(--pb-vw,100vw) - var(--tw) - 12px)}" +
     "#pb-p.drag{transition:none}" +
-    "#pb-p.full{right:22px;bottom:22px;width:380px;height:min(640px,calc(100vh - 44px));border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}" +
-    "@media (max-width:560px){#pb-p.full{right:0;bottom:0;width:100vw;height:min(68dvh,640px);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.28)}}" +
-    "@media (min-width:561px){#pb-p{--tw:124px;--th:180px;right:22px}#pb-p.left{right:calc(100vw - var(--tw) - 22px)}}" +
+    "#pb-p.full{right:calc(var(--pb-r,0px) + 22px);bottom:calc(var(--pb-k,0px) + 22px);width:min(380px,calc(var(--pb-vw,100vw) - 44px));height:min(640px,calc(var(--pb-vh,100vh) - 44px));border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}" +
+    "@media (max-width:560px){#pb-p.full{right:var(--pb-r,0px);bottom:var(--pb-k,0px);width:var(--pb-vw,100vw);height:min(68dvh,640px,calc(var(--pb-vh,100dvh) - 12px));border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.28)}}" +
+    "@media (min-width:561px){#pb-p{--tw:124px;--th:180px;right:calc(var(--pb-r,0px) + 22px)}#pb-p.left{right:calc(var(--pb-r,0px) + var(--pb-vw,100vw) - var(--tw) - 22px)}}" +
     "#pb-p iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}" +
     "#pb-p .ov{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;color:#fff;font:15px/1.4 system-ui,sans-serif;background:#0e1013;transition:opacity .4s}" +
     "#pb-p .ov.hide{opacity:0;pointer-events:none}" +
@@ -73,14 +73,16 @@
     // close (x): a small badge on the tile's corner; in the sheet before he is live, top right
     "#pb-p .x{position:absolute;z-index:6;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}" +
     "#pb-p.full .x{top:14px;right:14px;width:36px;height:36px}" +
+    "#pb-p .x::before,#pb-f .fm::before{content:'';position:absolute;inset:-9px}" +
+    "html.pb-typing #pb-f,html.pb-typing #pb-c{opacity:0!important;pointer-events:none!important}" +
     "#pb-p.full.ovoff .x{display:none}" +
     // grabber: tap or drag down to fold him back into the tile
-    "#pb-p .gr{display:none;position:absolute;z-index:6;left:50%;top:0;width:120px;height:26px;margin-left:-60px;border:0;padding:0;background:transparent;cursor:grab;touch-action:none}" +
+    "#pb-p .gr{display:none;position:absolute;z-index:6;left:50%;top:0;width:120px;height:40px;margin-left:-60px;border:0;padding:0;background:transparent;cursor:grab;touch-action:none}" +
     "#pb-p .gr::after{content:'';position:absolute;left:40px;top:9px;width:40px;height:5px;border-radius:5px;background:rgba(255,255,255,.75)}" +
     "#pb-p.full .gr{display:block}" +
     // speech bubble beside the tile
-    "#pb-bub{--tw:104px;position:fixed;z-index:2147483001;right:calc(12px + var(--tw) + 10px);bottom:calc(var(--pb-b,12px) + var(--pb-y,0px) + 18px);" +
-    "width:min(250px,calc(100vw - var(--tw) - 46px));padding:12px 14px 11px;border-radius:16px 16px 4px 16px;background:#fff;color:#111;" +
+    "#pb-bub{--tw:104px;position:fixed;z-index:2147483001;right:calc(var(--pb-r,0px) + 12px + var(--tw) + 10px);bottom:calc(var(--pb-b,12px) + var(--pb-k,0px) + var(--pb-y,0px) + 18px);" +
+    "width:min(250px,calc(var(--pb-vw,100vw) - var(--tw) - 46px));padding:12px 14px 11px;border-radius:16px 16px 4px 16px;background:#fff;color:#111;" +
     "font:14.5px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05);cursor:pointer;text-align:left;" +
     "transition:opacity .3s ease,transform .35s " + EASE + ";transform-origin:100% 100%}" +
     "#pb-bub.left{right:auto;left:calc(12px + var(--tw) + 10px);border-radius:16px 16px 16px 4px;transform-origin:0 100%}" +
@@ -120,12 +122,24 @@
     "@keyframes pb-bar{50%{transform:scaleY(.4)}}" +
     "@media (prefers-reduced-motion:reduce){#pb-p:not(.full),#pb-p:not(.full).nudge{animation:none}#pb-p .tl i u,#pb-p .lv b{animation:none}}" +
     "@media (prefers-reduced-motion:reduce){#pb-p,#pb-bub{transition:opacity .2s}#pb-p .tl b{animation:none}}";
+  css.textContent += "#pb-wait{position:absolute;left:50%;top:42%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;pointer-events:none}" +
+    "#pb-wait i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:pb-wspin .8s linear infinite}@keyframes pb-wspin{to{transform:rotate(360deg)}}";
   document.head.appendChild(css);
 
   var panel = null, frame = null, ov = null, bub = null, ready = false, gone = false, warmAsked = false, talking = false, queued = [];
   var vid = null, live = false, warmReady = false, clipTalk = false, clipDone = false, full = false, bubGone = false, openedAt = 0, openY = 0;
   var MOBILE = function () { return window.innerWidth <= 560; };
-  function send(msg) { if (ready && frame && frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin); else queued.push(msg); }
+  // slow network (2026-12-23 QA): a tap before the card is ready used to show nothing for a minute; say she is coming
+  var waitT = 0;
+  function waitNote(on) {
+    var w = document.getElementById("pb-wait");
+    if (!on) { clearTimeout(waitT); waitT = 0; if (w) w.remove(); return; }
+    if (w || waitT || !panel) return;
+    waitT = setTimeout(function () { waitT = 0; if (ready || !panel || document.getElementById("pb-wait")) return;
+      var d = document.createElement("div"); d.id = "pb-wait"; d.setAttribute("role", "status");
+      d.innerHTML = "<i></i>Neha aa rahi hain\u2026 network thoda slow hai"; panel.appendChild(d); }, 2500);
+  }
+  function send(msg) { if (ready && frame && frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin); else { queued.push(msg); if (msg && msg.type === "lina:go") waitNote(true); } }
   function launcher(show) { var b = document.getElementById("lina-b"); if (b) b.style.display = show ? "" : "none"; }
 
   // The site's own bar fixed to the bottom of the screen (WhatsApp / Enquire / Call on these pages): stay above it.
@@ -139,7 +153,28 @@
     }
     return h;
   }
+  // 2026-12-23 mobile: phones keep fixed elements on the LAYOUT viewport. In landscape the Galaxy Toyota page is wider
+  // than the screen (1113 px layout on an 844 px phone), so the tile sat off-screen; and the keyboard covers the bottom of
+  // the screen without moving fixed elements, so the card's text box hid behind it. Everything here now follows the
+  // VISIBLE screen (visualViewport): right gap, keyboard height, visible width and height, as CSS variables.
+  function fitView() {
+    var vv = window.visualViewport, root = document.documentElement.style;
+    if (!vv) return;
+    var right = Math.max(0, window.innerWidth - (vv.offsetLeft + vv.width));
+    var kb = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+    root.setProperty("--pb-r", Math.round(right) + "px");
+    root.setProperty("--pb-k", Math.round(kb) + "px");
+    // keyboard open on a phone (the visible screen lost > 25%): while the customer types, the Call card and the details
+    // note step aside (they covered Neha's name and the close button); they come back when the keyboard closes
+    var typing = kb > window.innerHeight * 0.25 && MOBILE();
+    document.documentElement.classList.toggle("pb-typing", typing);
+    root.setProperty("--pb-vw", Math.round(vv.width) + "px");
+    root.setProperty("--pb-vh", Math.round(vv.height) + "px");
+  }
+  function visTop() { var vv = window.visualViewport; return vv ? vv.offsetTop : 0; }
+
   function place() {
+    fitView();
     var b = 12 + bottomBar();
     document.documentElement.style.setProperty("--pb-b", "calc(" + b + "px + env(safe-area-inset-bottom, 0px))");
   }
@@ -364,7 +399,7 @@
   var FM_CAR = { uchyryder: "Urban Cruiser Hyryder", hyryder: "Urban Cruiser Hyryder" };
   var ICON_OK = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#16a34a"/><path d="m7 12.5 3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   css.textContent +=
-    "#pb-f{position:fixed;z-index:2147483003;width:292px;max-width:calc(100vw - 20px);color:#111;font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;" +
+    "#pb-f{position:fixed;z-index:2147483003;width:292px;max-width:calc(var(--pb-vw,100vw) - 20px);color:#111;font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;" +
     "background:linear-gradient(160deg,rgba(255,255,255,.80),rgba(255,255,255,.60));-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);" +
     "border:1px solid rgba(255,255,255,.7);border-radius:18px;box-shadow:0 12px 36px rgba(17,24,39,.22),inset 0 1px 0 rgba(255,255,255,.8);overflow:hidden;" +
     "transition:opacity .35s " + EASE + ",transform .45s " + EASE + ",left .45s " + EASE + ",bottom .45s " + EASE + ",width .45s " + EASE + "}" +
@@ -373,7 +408,7 @@
     "#pb-f .av{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 20%;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #eb0a1e;flex:none}" +
     "#pb-f .fh div{flex:1;min-width:0}#pb-f .fh b{display:block;font:700 13px system-ui}" +
     "#pb-f .fh small{display:block;color:#4b5563;font:500 11px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-    "#pb-f .fm{width:26px;height:26px;border:0;border-radius:50%;background:rgba(17,24,39,.07);color:#374151;cursor:pointer;font:700 15px/1 system-ui;flex:none}" +
+    "#pb-f .fm{position:relative;width:26px;height:26px;border:0;border-radius:50%;background:rgba(17,24,39,.07);color:#374151;cursor:pointer;font:700 15px/1 system-ui;flex:none}" +
     "#pb-f .fr{display:flex;flex-direction:column;gap:2px;padding:0 8px 4px}" +
     "#pb-f .r{display:flex;align-items:baseline;gap:8px;padding:5px 6px;border-radius:10px;animation:pb-fin .5s " + EASE + "}" +
     "#pb-f .r span{width:66px;flex:none;color:#6b7280;font:600 10.5px system-ui;text-transform:uppercase;letter-spacing:.03em}" +
@@ -393,7 +428,7 @@
     "@media (max-width:560px){#pb-f{font-size:12px;border-radius:16px}" +
     "#pb-f .fh{padding:7px 8px 5px 9px}#pb-f .av{width:24px;height:24px}" +
     "#pb-f .fr{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:0 6px 2px}" +
-    "#pb-f .r{flex-direction:column;gap:0;padding:4px 6px}#pb-f .r span{width:auto;font-size:9.5px}#pb-f .r b{font-size:13px}" +
+    "#pb-f .r{flex-direction:column;gap:0;padding:4px 6px}#pb-f .r span{width:auto;font-size:11px}#pb-f .r b{font-size:13px}" +
     "#pb-f .ff{padding:4px 8px 8px}#pb-f .go{padding:8px}}" +
     "@keyframes pb-fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
     "@keyframes pb-fdots{to{background-position:-200% 0}}" +
@@ -483,6 +518,17 @@
       st.left = (onLeft ? r.right + 14 : r.left - 14 - 292) + "px";
       st.bottom = (H - r.bottom) + "px";
     }
+    // keyboard open (or a short landscape screen): no room above the sheet for the whole note -> its small pill, back
+    // to full size when the room returns (fmMin, the visitor's own choice, is not touched)
+    if (MOBILE() && full) {
+      var room = r.top - 8 - (visTop() + 6);
+      if (!fm.classList.contains("min")) fm._fullH = fm.offsetHeight;    // its full height, measured while full
+      var tight = (fm._fullH || 0) > room;
+      fm.classList.toggle("min", fmMin || tight);
+      if (!fmMin && tight) st.width = "auto";
+      var maxBottom = H - visTop() - fm.offsetHeight - 6;
+      if (parseFloat(st.bottom) > maxBottom) st.bottom = Math.max(0, maxBottom) + "px";
+    }
     if (fmMin) {                                       // the small pill hugs Neha's side
       st.width = "auto";
       if (!onLeft && !(MOBILE() && full)) st.left = (r.left - (MOBILE() ? 10 : 14) - fm.offsetWidth) + "px";
@@ -498,6 +544,7 @@
       else { w = Math.min(292, W - r.width - 36); left = onLeft ? r.right + 10 : r.left - 10 - w; }
     } else { w = 350; left = onLeft ? r.right + 14 : r.left - 14 - 350; }
     if (fm && !fm.classList.contains("off")) bottom += fm.offsetHeight + 8;
+    bottom = Math.max(0, Math.min(bottom, H - visTop() - cc.offsetHeight - 6));   // never above the visible screen
     st.width = w + "px"; st.left = left + "px"; st.bottom = bottom + "px"; st.right = "auto"; st.top = "auto";
   }
   // the website's own form(s) on this page: the same details go in, live (no focus, no scrolling)
@@ -626,7 +673,7 @@
   window.addEventListener("message", function (e) {
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
     var t = e.data.type;
-    if (t === "lina:standby-ready") { ready = true; queued.splice(0).forEach(send); }
+    if (t === "lina:standby-ready") { ready = true; waitNote(false); queued.splice(0).forEach(send); }
     else if (t === "lina:warm-ready") {                 // live face, waiting for a tap
       warmReady = true; if (!clipTalk) { hideOv(); if (vid) vid.pause(); }
       if (!vid) autoVoice();                             // Neha (no clip): talk at once where the browser allows sound
@@ -730,6 +777,12 @@
     window.addEventListener("wheel", warmUp, { capture: true, passive: true });
     window.addEventListener("touchmove", warmUp, { capture: true, passive: true });
     window.addEventListener("resize", function () { if (panel) { place(); posForm(); } });
+    // the keyboard and pinch zoom change only the visual viewport (no window resize on Android Chrome or iOS Safari)
+    if (window.visualViewport) {
+      var vvT = 0, onVV = function () { cancelAnimationFrame(vvT); vvT = requestAnimationFrame(function () { fitView(); if (panel) { posForm(); setTimeout(posForm, 480); } }); };   // again after the card has moved (.45 s)
+      window.visualViewport.addEventListener("resize", onVV);
+      window.visualViewport.addEventListener("scroll", onVV);
+    }
     // Neha (2026-12-22): no Simli, so a warm session is free (Gemini only): connect right away, silent and without a mic,
     // so her greeting starts the moment the visitor first touches the page
     warmUp();

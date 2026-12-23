@@ -1,3 +1,4 @@
+import { sayFix } from "@/lib/sayfix";
 import { errorResponse, rejectUnlessSessionsAllowed } from "@/lib/server-env";
 
 /**
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   const refused = rejectUnlessSessionsAllowed();
   if (refused) return refused;
   const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
-  const text = String(body?.text ?? "").trim().slice(0, 600);
+  const text = sayFix(String(body?.text ?? "").trim().slice(0, 600));
   if (!text) return errorResponse(400, "No text.");
   try {
     const key = process.env.SARVAM_API_KEY?.trim();

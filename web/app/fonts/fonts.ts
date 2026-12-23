@@ -9,42 +9,12 @@ export const abcRepro = localFont({
       style: 'normal',
     },
     {
-      path: './ABCRepro-Regular.woff',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: './ABCRepro-Regular.otf',
-      weight: '400',
-      style: 'normal',
-    },
-    {
       path: './ABCRepro-Bold.woff2',
       weight: '700',
       style: 'normal',
     },
     {
-      path: './ABCRepro-Bold.woff',
-      weight: '700',
-      style: 'normal',
-    },
-    {
-      path: './ABCRepro-Bold.otf',
-      weight: '700',
-      style: 'normal',
-    },
-    {
       path: './ABCRepro-Black.woff2',
-      weight: '800',
-      style: 'oblique',
-    },
-    {
-      path: './ABCRepro-Black.woff',
-      weight: '800',
-      style: 'oblique',
-    },
-    {
-      path: './ABCRepro-Black.otf',
       weight: '800',
       style: 'oblique',
     },
