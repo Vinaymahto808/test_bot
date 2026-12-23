@@ -5,13 +5,13 @@ This folder holds only Neha for the Toyota Urban Cruiser Hyryder offer page. It 
 ```
 hyryder_deploy/
   web/     Next.js app: Neha's card, her face, the APIs, and a demo copy of the Hyryder page
-  agent/   LiveKit agent: hears, thinks and speaks (Groq + Sarvam), Dockerfile for LiveKit Cloud
+  agent/   LiveKit agent: hears, thinks and speaks (pure-Indian Sarvam stack, Groq/Gemini fallback), Dockerfile for LiveKit Cloud
 ```
 
 How a call works:
 
 ```
-visitor's browser  --WebRTC-->  LiveKit Cloud room  <--  agent (Groq Whisper -> Groq LLM -> Sarvam voice)
+visitor's browser  --WebRTC-->  LiveKit Cloud room  <--  agent (Sarvam Saaras v4 -> Sarvam 105B -> Bulbul v4)
        |                                                   |
        +-- web app (Vercel): token, prompt, face, page  <--+ (the agent reads Neha's prompt from the web app)
 ```

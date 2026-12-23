@@ -40,13 +40,15 @@ function compactKb(md: string): string {
     if (section === "Book / enquire" && !/WhatsApp:/.test(line) && !/^## /.test(line)) continue;
     if (section === "Specifications" && dup.test(line)) continue;
     const row = line.match(/^\| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|$/);
-    if (row) { if (!/^(Variant|---)/.test(row[1])) prices.push(`${row[1]} ${row[2]} ${row[3].replace(/₹| Lakh/g, "")}`); continue; }
+    // keep "₹10.99 Lakh" on every row: a bare "10.99" under one "(in ₹ lakh)" header made both the LLM and say_fix
+    // pronounce "12.80 se 23.80 lakh" as "12 point 80 ..." instead of "12 lakh 80 hazaar" (owner 2026-12-24)
+    if (row) { if (!/^(Variant|---)/.test(row[1])) prices.push(`${row[1]} ${row[2]} ${row[3]}`); continue; }
     if (/^\|/.test(line)) continue;
-    if (prices.length && !row) { out.push(`(in ₹ lakh) ${prices.join(", ")}`); prices.length = 0; }
+    if (prices.length && !row) { out.push(prices.join(", ")); prices.length = 0; }
     if (!line && !out[out.length - 1]) continue;
     out.push(line.replace(/\*\*/g, ""));
   }
-  if (prices.length) out.push(`(in ₹ lakh) ${prices.join(", ")}`);
+  if (prices.length) out.push(prices.join(", "));
   return out.join("\n").trim();
 }
 
@@ -61,7 +63,8 @@ export function promptFor(key: string): string {
       `THIS PAGE: the customer is on ${pg.url}, the ${pg.topic} offer page. Your main topic is the ${pg.topic} and this page ` +
       `(offer, variants, prices, mileage, features, colours, EMI, test drive, booking, showrooms). OTHER QUESTIONS: never refuse and never only deflect; give a real short answer, then one short question back to the ${pg.label}. Other Toyota cars and Galaxy Toyota services (service, insurance, exchange, finance, U-Trust, timings, accessories): call toyota_info (or kb_search) and say its answer. General car questions (hybrid, petrol vs CNG, maintenance, a noise or problem in the car): answer briefly from general knowledge, no dealership figures without a tool, and offer the service team. A competitor or \"which is better\": never criticise it or state its prices or specs; give 1-2 ${pg.label} strengths and offer a test drive. Small talk: one warm line. No live internet: for weather, news or scores say so kindly. Only code, homework, medical or legal requests: say you are Galaxy Toyota's car assistant. Ask the customer in the plain respectful form (aap jaanna chahenge). ` +
       `PAGE KNOWLEDGE (below) is your first source: say facts written there directly, exactly as written, without a tool. ` +
-      `Prices there are ex-showroom Delhi: say "ex-showroom". For offers say "T&C apply". Only when the answer is not in it, ` +
+      `Prices there are ex-showroom Delhi: say "ex-showroom". For a variant's price, read the exact ₹ figure written next to ` +
+      `that variant name (never another variant's figure). For offers say "T&C apply". Only when the answer is not in it, ` +
       `call toyota_info about the ${pg.label}. Rules:\n- ${only.rules.join("\n- ")}\n` +
       `When the conversation starts, your first message is exactly: "Hi! Main ${avatar.name} hoon. ${pg.hello}"\n\n` +
       `--- PAGE KNOWLEDGE (${pg.url}) ---\n${compactKb(only.text)}\n--- END PAGE KNOWLEDGE ---`);

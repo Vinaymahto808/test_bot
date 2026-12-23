@@ -4,7 +4,7 @@ Neha on LiveKit (owner 2026-12-23: "LiveKit ... implement on this project").
 The visitor's browser (app/utils/lkSession.ts) joins a LiveKit Cloud room over WebRTC. This agent is dispatched into the
 same room by name ("neha", from the token made in app/api/lk-token) and does the talking:
 
-    visitor mic --WebRTC--> silero VAD --> Groq Whisper (hears) --> Groq LLM (thinks) --> Sarvam voice (speaks)
+    visitor mic --WebRTC--> silero VAD --> Sarvam Saaras v4 (hears) --> Sarvam 105B (thinks) --> Sarvam Bulbul (speaks)
                                                                          |
                                      tools: RPC "neha.tool" to the visitor's browser, which runs the SAME code as the
                                      other engines (facts from /lina/api/kb, the Call card, the details note, the lead)
@@ -62,6 +62,10 @@ APP = os.getenv("NEHA_APP_URL", "http://127.0.0.1:4094/lina")
 VOICE_URL = os.getenv("EDGE_TTS_URL", "http://127.0.0.1:4095/pcm")
 SARVAM_KEY = os.getenv("SARVAM_API_KEY", "").strip()           # never printed
 SARVAM_URL = "https://api.sarvam.ai/text-to-speech/stream"
+SARVAM_V2 = "https://api.sarvam.ai/v2"                             # OpenAI-compatible chat completions (Sarvam 105B)
+# pure-Indian default: saaras:v4 hears, sarvam-105b-conversations thinks, bulbul:v4-flash speaks. Groq/Gemini/Cerebras
+# stay only as automatic fallbacks when Sarvam's credits or rate limits are exhausted.
+SARVAM_KEYTERMS = '["Hyryder", "High Rider", "Galaxy Toyota", "Neha", "EMI", "CNG", "test drive"]'
 AGENT_KEY = os.getenv("NEHA_AGENT_KEY", "")
 # same order as app/api/groq/chat: qwen is the quickest with good spoken Hinglish; gpt-oss-20b when its quota is used up
 MODELS = [m.strip() for m in os.getenv("GROQ_MODELS", "qwen/qwen3.8-27b,openai/gpt-oss-20b,openai/gpt-oss-120b").split(",") if m.strip()]
@@ -94,7 +98,7 @@ class SarvamSTT(lk_stt.STT):
 
     @property
     def model(self) -> str:
-        return os.getenv("SARVAM_STT_MODEL", "saaras:v3")
+        return os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 
     @property
     def provider(self) -> str:
@@ -112,6 +116,8 @@ class SarvamSTT(lk_stt.STT):
             # translit: Hindi in Roman letters ("Mujhe das baarah lakh ke budget mein..."), the script she answers in;
             # codemix gave Devanagari and her replies then mixed scripts (test 2026-12-23)
             form.add_field("mode", os.getenv("SARVAM_STT_MODE", "translit"))
+            if self.model.startswith("saaras:v4"):                  # v4 keyterm prompting: keep car/brand names right
+                form.add_field("keyterms", os.getenv("SARVAM_KEYTERMS", SARVAM_KEYTERMS))
         try:
             async with self._http.post("https://api.sarvam.ai/speech-to-text", data=form,
                                        headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]},
@@ -137,6 +143,18 @@ def hearing(vad) -> lk_stt.STT:
     if len(stts) == 1:
         return stts[0]
     return lk_stt.FallbackAdapter(stts, vad=vad, attempt_timeout=6.0, max_retry_per_stt=0, retry_interval=0.5)
+
+
+def sarvam_llm():
+    """Sarvam 105B Conversations over its OpenAI-compatible /v2 endpoint (streaming + function tools, no new dependency)."""
+    if not SARVAM_KEY:
+        return None
+    import openai as _oa
+    from livekit.plugins import openai as lk_openai
+    client = _oa.AsyncClient(api_key=SARVAM_KEY, base_url=SARVAM_V2,
+                             default_headers={"api-subscription-key": SARVAM_KEY}, max_retries=0, timeout=10.0)
+    return lk_openai.LLM(model=os.getenv("SARVAM_LLM_MODEL", "sarvam-105b-conversations"), client=client,
+                         temperature=0.5, max_completion_tokens=400)
 
 
 # ---------------------------------------------------------------- her voice: the helper's streamed Sarvam PCM16 24 kHz
@@ -193,25 +211,58 @@ class HelperStream(tts.ChunkedStream):
 
 
 def _lakh(a: str, b: str | None) -> str:
-    h = round(float("0." + b) * 100) if b else 0
-    return f"{a} lakh {h} hazaar" if h else f"{a} lakh"
+    # owner 2026-12-24: "10 point 99 lakh nhi bol rhi h, 10 rs 99 lakh bol rhi h" -- she wants
+    # "das point ninyanve lakh", never "das rupaye ninyanve lakh" (currency split inside the number).
+    return f"{a} point {b} lakh" if b else f"{a} lakh"
+
+
+CUR = r"(?:₹|Rs\.?|INR)"
+UNIT = r"(?:lakh|lac|लाख)"
+SEP = r"(?:\s*[-–—]\s*|\s+(?:to|se|से)\s+)"
+PRICE_RANGE = (rf"({CUR}\s*)?(\d{{1,3}})(?:\.(\d{{1,2}}))?(?:\s*({UNIT}))?({SEP})"
+               rf"({CUR}\s*)?(\d{{1,3}})(?:\.(\d{{1,2}}))?(?:\s*({UNIT}))?")
+PRICE_SINGLE = rf"({CUR}\s*)?(\d{{1,3}})(?:\.(\d{{1,2}}))?(?:\s*({UNIT}))\b"
+PRICE_SHORT_LAKH = rf"({CUR}\s*)(\d{{1,3}})\.(\d{{1,2}})\s*L\b"
+RUPEE_DECIMAL = rf"({CUR}\s*)(\d{{1,3}})\.(\d{{1,2}})\b"
+# repair currency glued INSIDE a number ("10 rupaye 99 lakh", "10 ₹ 99 lakh", "10 point 99 rupaye lakh")
+BROKEN_LAKH = (rf"(\d{{1,3}})\s*(?:{CUR}|rupaye|rupees)\s*(?:point\s*)?(\d{{1,2}})\s*(?:rupaye\s*)?({UNIT})\b"
+               rf"|(\d{{1,3}})\s*point\s*(\d{{1,2}})\s*(?:{CUR}|rupaye|rupees)\s*({UNIT})\b")
+
+
+def _price_range(m: re.Match) -> str:
+    c1, a, b, u1, sep, c2, c, d, u2 = m.groups()
+    # keep plain numbers / integer-rupee ranges alone (e.g. "5 to 7 seat", "₹18,500 - ₹22,000")
+    if not (u1 or u2 or ((c1 or c2) and (b or d))):
+        return m[0]
+    out = f"{_lakh(a, b)} se {_lakh(c, d)}{' rupaye' if (c1 or c2) and not (b or d) else ''}"
+    return f"{out} tak" if re.fullmatch(r"[-–—]", sep.strip()) else out
 
 
 def say_fix(t: str) -> str:
     """Pronunciation (owner 2026-12-23: "Hyryder ko 'hi-reader' bol rahi hai ... hard-coded kar do"). Only what the voice
     reads changes; the chat shows the words as written. Each rule was checked by a Sarvam round trip (speak, then
     transcribe): "Hyryder" in English came back "hi-ridder", "High Rider" came back right; "km/l" was "kilometre by L",
-    "T&C" "T N C", "10.99 Lakh" "das dashamlav nau nau lakh". Same rules as lib/sayfix.ts in the app."""
+    "T&C" "T N C".
+    Prices (owner 2026-12-24 "10 point 99 lakh nhi bol rhi, 10 rs 99 lakh bol rhi"): every lakh figure is spoken as
+    "10 point 99 lakh" (das point ninyanve lakh), never with ₹/Rs/rupaye split inside the number. Same as lib/sayfix.ts."""
     t = re.sub(r"\b(?:Hyryder|Hyrider|Hyrydr|Hairaider|Hi-?rider)\b", "High Rider", t, flags=re.I)
-    t = re.sub(r"(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac|L)\b\s*[-–]\s*(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac|L)\b",
-               lambda m: f"{_lakh(m[2], m[3])} se {_lakh(m[5], m[6])}{' rupaye' if m[1] else ''} tak", t, flags=re.I)
-    t = re.sub(r"(₹\s?)?(\d+)(?:\.(\d{1,2}))?\s*(?:lakh|lac)\b",
-               lambda m: f"{_lakh(m[2], m[3])}{' rupaye' if m[1] else ''}", t, flags=re.I)
-    t = re.sub(r"₹\s?([\d,]+)", r"\1 rupaye", t)
+    t = t.replace("लाखों", "lakh").replace("लाख", "lakh").replace("रुपये", "rupaye").replace("रुपया", "rupaye")
+    t = t.replace("रू.", "rupaye").replace("से", "se")
+    t = re.sub(BROKEN_LAKH, lambda m: _lakh(m[1] or m[4], m[2] or m[5]), t, flags=re.I)
+    t = re.sub(PRICE_RANGE, _price_range, t, flags=re.I)
+    t = re.sub(PRICE_SINGLE, lambda m: f"{_lakh(m[2], m[3])}{' rupaye' if m[1] and not m[3] else ''}", t, flags=re.I)
+    t = re.sub(PRICE_SHORT_LAKH, lambda m: _lakh(m[2], m[3]), t)
+    t = re.sub(RUPEE_DECIMAL, lambda m: _lakh(m[2], m[3]), t, flags=re.I)
+    t = re.sub(CUR + r"\s*([\d,]+)", r"\1 rupaye", t)
     t = re.sub(r"\bkm\s*/\s*l(?:itre|iter)?\b", "km per litre", t, flags=re.I)
     t = re.sub(r"\bkm\s*/\s*kg\b", "km per kg", t, flags=re.I)
     t = re.sub(r"\bkm\s*/\s*h(?:r)?\b", "km per hour", t, flags=re.I)
     t = re.sub(r"\bT\s*&\s*C\b", "terms and conditions", t, flags=re.I)
+    # last-resort for bare decimals left in a price sentence, never engine size ("1.5L") or mileage ("27.97 km")
+    if re.search(r"(?:price|₹|lakh|ex-showroom|on-road|rupaye|Rs\.?|INR|petrol|hybrid|cng|variant)", t, re.I):
+        t = re.sub(r"\b(\d{1,2})\.(\d{2})\s*L\b", lambda m: _lakh(m[1], m[2]), t, flags=re.I)
+        t = re.sub(r"\b(\d{1,2})\.(\d{2})\b(?!\s*(?:L\b|km|kg|lakh|lac|%|percent|rupaye|rupees|rs|inr))",
+                   lambda m: _lakh(m[1], m[2]), t, flags=re.I)
     t = re.sub(r"(\d)\.(\d+)", r"\1 point \2", t)
     t = re.sub(r"(\d)\s*%", r"\1 percent", t)
     return re.sub(r"\s*&\s*", " and ", t)
@@ -353,10 +404,10 @@ async def entrypoint(ctx: JobContext) -> None:
     # join the room at once (the visitor's card waits for Neha to appear), and fetch her prompt meanwhile
     cfg, _ = await asyncio.gather(app_config(car), ctx.connect())
 
-    # owner 2026-12-23 "openai s2s instead of sarvam": NEHA_LK_BRAIN=s2s (default) = OpenAI Realtime hears, thinks and
-    # speaks in one model (gpt-realtime-2.1, Marin, speed 0.875: the same as the S2S engine before). "groq" = Groq Whisper
-    # + Groq LLM + Sarvam voice. If OpenAI fails during a call (credits, outage), the call moves to Groq by itself.
-    brain = os.getenv("NEHA_LK_BRAIN", "s2s" if os.getenv("OPENAI_API_KEY") else "groq").lower()   # no OpenAI key: Groq
+    # pure-Indian default (owner 2026-12-23): NEHA_LK_BRAIN=sarvam = Saaras v4 hears, Sarvam 105B thinks, Bulbul speaks;
+    # Groq/Gemini/Cerebras are automatic fallbacks only if Sarvam fails. NEHA_LK_BRAIN=s2s keeps OpenAI Realtime (one
+    # model) when OPENAI_API_KEY is set, and moves to the Sarvam pipeline by itself if it fails mid-call.
+    brain = os.getenv("NEHA_LK_BRAIN", "sarvam").lower()
 
     def make_neha(chat_ctx: llm.ChatContext | None = None) -> Neha:
         holder: list[Neha] = []
@@ -370,13 +421,18 @@ async def entrypoint(ctx: JobContext) -> None:
         holder.append(n)
         return n
 
-    def groq_session() -> AgentSession:
-        # a model that is rate-limited (Groq free tier) is left at once for the next one, and the session stays on it
+    def pipeline_session() -> AgentSession:
+        # pure-Indian first: sarvam-105b-conversations (no reasoning overhead, ~1 s first token, Hinglish-native).
+        # A failed/rate-limited model is left at once for the next one, and the session stays on it.
+        brains = []
+        sv = sarvam_llm()
+        if sv is not None and brain != "groq":
+            brains.append(sv)
         # 2026-12-23 speed: gpt-oss "thinks" before it speaks (750 characters of reasoning by default, measured): low
         # effort keeps the first word at ~0.4-0.8 s; qwen does not think at all
         def effort(m: str) -> dict:
             return {"reasoning_effort": "low"} if "gpt-oss" in m else ({"reasoning_effort": "none"} if "qwen" in m else {})
-        brains = [groq.LLM(model=m, temperature=0.5, max_completion_tokens=400, max_retries=0, **effort(m)) for m in MODELS]
+        brains += [groq.LLM(model=m, temperature=0.5, max_completion_tokens=400, max_retries=0, **effort(m)) for m in MODELS]
         # 2026-12-23: Groq's free tier gives each model only 100 answers a day and 8,000 tokens a minute (~3 answers a
         # minute with Neha's prompt). Gemini Flash-Lite (the app's existing GEMINI_API_KEY, free tier) answers when all
         # Groq models are busy: first word ~1 s in the test, with correct Hyryder facts
@@ -445,7 +501,7 @@ async def entrypoint(ctx: JobContext) -> None:
             audio_in["noise_cancellation"] = noise_cancellation.BVC()
         except Exception as e:
             log.warning("noise cancellation off: %s", type(e).__name__)
-    # the room is not deleted when a session closes (the OpenAI -> Groq switch closes one); the room's own 30 s
+    # the room is not deleted when a session closes (the OpenAI -> Sarvam pipeline switch closes one); the room's own 30 s
     # empty timeout (app/api/lk-token) removes it after the visitor leaves
     room_options = room_io.RoomOptions(audio_input=room_io.AudioInputOptions(**audio_in), close_on_disconnect=True,
                                        delete_room_on_close=False)
@@ -457,12 +513,12 @@ async def entrypoint(ctx: JobContext) -> None:
         err = getattr(ev, "error", None)
         sess = state["session"]
         if state["kind"] == "s2s" and isinstance(err, llm.RealtimeModelError) and not err.recoverable:
-            log.warning("OpenAI realtime failed (%s): moving this call to Groq", type(getattr(err, "error", err)).__name__)
+            log.warning("OpenAI realtime failed (%s): moving this call to the Sarvam pipeline", type(getattr(err, "error", err)).__name__)
             S2S_DOWN_UNTIL[0] = time.monotonic() + S2S_COOLDOWN_S
-            asyncio.ensure_future(switch_to_groq())
+            asyncio.ensure_future(switch_to_pipeline())
             return
         if isinstance(err, llm.LLMError) and not err.recoverable and sess is not None:
-            # every Groq model busy (free per-minute limit): a short line instead of silence, at most once in 20 s
+            # every brain busy (free limit or credits used up): a short line instead of silence, at most once in 20 s
             now = asyncio.get_event_loop().time()
             if now - last_sorry[0] > 20:
                 last_sorry[0] = now
@@ -471,13 +527,13 @@ async def entrypoint(ctx: JobContext) -> None:
     async def begin(kind: str, chat_ctx: llm.ChatContext | None = None) -> None:
         n = make_neha(chat_ctx)
         n.visitor = state["neha"].visitor if state["neha"] else ""
-        sess = s2s_session() if kind == "s2s" else groq_session()
+        sess = s2s_session() if kind == "s2s" else pipeline_session()
         sess.on("error", on_error)
         await sess.start(agent=n, room=ctx.room, room_options=room_options)
         state.update(session=sess, neha=n, kind=kind)
         log.info("brain: %s", kind)
 
-    async def switch_to_groq() -> None:
+    async def switch_to_pipeline() -> None:
         if state["switching"] or state["kind"] != "s2s":
             return
         state["switching"] = True
@@ -486,7 +542,7 @@ async def entrypoint(ctx: JobContext) -> None:
             await old.aclose()
         except Exception:
             pass
-        await begin("groq", hist)
+        await begin("sarvam", hist)
         # only when the customer had already said something (2026-12-23 test: OpenAI failed before the first word, and
         # this line cut her recorded greeting for nothing)
         if any(getattr(m, "role", "") == "user" for m in getattr(hist, "items", [])):
@@ -495,11 +551,11 @@ async def entrypoint(ctx: JobContext) -> None:
     try:
         s2s_ok = brain == "s2s" and time.monotonic() >= S2S_DOWN_UNTIL[0]
         if brain == "s2s" and not s2s_ok:
-            log.info("OpenAI failed a few minutes ago: this call starts on Groq")
-        await begin("s2s" if s2s_ok else "groq")
+            log.info("OpenAI failed a few minutes ago: this call starts on the Sarvam pipeline")
+        await begin("s2s" if s2s_ok else "sarvam")
     except Exception as e:
-        log.warning("OpenAI realtime could not start (%s): Groq answers", type(e).__name__)
-        await begin("groq")
+        log.warning("OpenAI realtime could not start (%s): Sarvam pipeline answers", type(e).__name__)
+        await begin("sarvam")
 
     visitor = await ctx.wait_for_participant()
     state["neha"].visitor = visitor.identity
