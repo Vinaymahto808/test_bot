@@ -70,7 +70,7 @@ export async function POST(req: Request) {
   if (h.length >= 5) return errorResponse(429, "Too many requests.");
   hits.set(ip, [...h, now]);
 
-  const body = (await req.json().catch(() => null)) as { car?: unknown; lead?: Lead; page?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { car?: unknown; lead?: Lead; page?: unknown; callId?: unknown } | null;
   const l = body?.lead || {};
   const mobile = String(l.mobile || "").replace(/\D/g, "");
   const name = String(l.name || "").replace(/[^\p{L} .'-]/gu, "").trim().slice(0, 50);
@@ -81,6 +81,8 @@ export async function POST(req: Request) {
   const interest = oneOf(INTERESTS, l.interest) || INTERESTS[0];
   const showroom = oneOf(SHOWROOMS, l.showroom);
   const page = String(body?.page || "").slice(0, 250);
+  const rawCallId = body ? String(body.callId || "") : "";
+  const callId = /^[A-Za-z0-9_-]{4,40}$/.test(rawCallId) ? rawCallId : "";
 
   const last = recent.get(mobile);
   const hook = await webhook();
@@ -118,6 +120,7 @@ export async function POST(req: Request) {
     COMMENTS: [
       ...(page ? [`Source URL: [url=${page}]${page}[/url]`] : []),
       "Form: filled by voice with Neha (AI assistant on the website)",
+      ...(callId ? [`Call ID: ${callId}`] : []),
       `Interest: ${interest}`, `Car: ${car}`,
       ...(["variant", "budget", "fuel", "appointment"] as const).flatMap(k =>
         l[k] ? [k + " - " + String(l[k]).replace(/[<>[\]\r\n]/g, " ").slice(0, 80)] : []),

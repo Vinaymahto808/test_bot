@@ -8,6 +8,7 @@ import VideoBox from "./Components/VideoBox";
 import cn from "./utils/TailwindMergeAndClsx";
 import { PCM_RATE_16K, bytesToBase64, startMicCapture, type MicCapture } from "./utils/audio";
 import { NehaVoice } from "./utils/nehaVoice";
+import { armRecorder, attachRecorderMic, uploadActiveRecording } from "./utils/callRecorder";
 import { GroqSession, type GroqSessionEvents } from "./utils/groqSession";
 import { S2sSession } from "./utils/s2sSession";
 import { LkSession } from "./utils/lkSession";
@@ -262,6 +263,8 @@ export default function SimliGemini({ avatarName, variant = "page", autoStart = 
   const cleanup = useCallback(() => {
     attemptRef.current += 1;
 
+    // Hyryder only: stop the recorder and file what we have if no lead submitted it yet
+    void uploadActiveRecording();
     micCaptureRef.current?.stop();
     micCaptureRef.current = null;
     micStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -379,17 +382,19 @@ export default function SimliGemini({ avatarName, variant = "page", autoStart = 
           return;
         }
         micStreamRef.current = mic;
+        attachRecorderMic(mic);
       }
+      const car = new URLSearchParams(window.location.search).get("car") || "";
       // her voice: silent in a warm start (no sound before the visitor's first touch), unmuted by go()
       const voice = new NehaVoice(setSpeaking);
       voiceRef.current = voice;
       voice.setMuted(isWarm || mutedRef.current);
       if (!isWarm) void voice.resume();
+      void armRecorder(voice.context, voice.recordTap, car, cancelled).catch((err) => console.warn("[recorder] not armed:", err));
 
       // Groq engine (owner 2026-12-22): no socket to open, so a warm start is ready at once
       if ((await voiceEngine()) !== "gemini") {
         if (cancelled()) return;
-        const car = new URLSearchParams(window.location.search).get("car") || "";
         groqRef.current = new GroqSession(car, voice, sessEvRef.current = {
           onBotDelta: (t) => { setError(""); addText("bot", t); },
           onBotPost: (t) => postTurn("assistant", t),
@@ -637,6 +642,7 @@ export default function SimliGemini({ avatarName, variant = "page", autoStart = 
         });
         if (attemptRef.current !== attempt) { mic.getTracks().forEach((t) => t.stop()); return; }
         micStreamRef.current = mic;
+        attachRecorderMic(mic);
         await g.startMic(mic);
         toParentFrame({ type: "lina:live" });
       } catch (err) {
@@ -664,6 +670,7 @@ export default function SimliGemini({ avatarName, variant = "page", autoStart = 
       });
       if (attemptRef.current !== attempt) { mic.getTracks().forEach((t) => t.stop()); return; }
       micStreamRef.current = mic;
+      attachRecorderMic(mic);
       const capture = await startMicCapture(mic, PCM_RATE_16K, MIC_CHUNK_MS, (pcm) => {
         if (wsRef.current !== ws || ws.readyState !== WebSocket.OPEN) return;
         const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);

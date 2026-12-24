@@ -11,6 +11,8 @@
  * The visitor can also tap a value in the popup and correct it; the page sends the correction back here.
  */
 
+import { currentCallId, uploadActiveRecording } from "./callRecorder";
+
 export type Lead = {
   variant?: string; budget?: string; fuel?: string; appointment?: string;
   interest?: string; name?: string; mobile?: string; email?: string;
@@ -192,21 +194,24 @@ export async function runFormTool(name: string, args: Record<string, unknown>, c
       toPage({ type: "lina:form", op: "submit", fields: lead, car });
       setTimeout(() => { if (waiting === res) { waiting = null; res({ ok: false }); } }, 9000);
     });
-    let ok = site.ok, ref = "", test = false;
+    let ok = site.ok, ref = "", test = false, leadId = "";
+    const callId = currentCallId();
     // 2) otherwise straight to the CRM
     if (!ok) {
       try {
         const r = await fetch("/lina/api/lead", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ car, lead, page: site.page || document.referrer || "" }),
+          body: JSON.stringify({ car, lead, page: site.page || document.referrer || "", callId }),
         });
         const j = (await r.json().catch(() => ({}))) as { ok?: boolean; id?: string; test?: boolean };
-        ok = r.ok && !!j.ok; ref = j.id || ""; test = !!j.test;
+        ok = r.ok && !!j.ok; ref = j.id || ""; leadId = j.id || ""; test = !!j.test;
       } catch { ok = false; }
     }
     toPage({ type: "lina:form", op: ok ? "done" : "failed", fields: lead, car, test });
     if (!ok) return "Sending failed. Apologise briefly and say the team can also be reached on the showroom number; offer to try again.";
     sentKey = key;
+    // Hyryder only: file the browser recording once, linked to this lead (by id / callId / phone)
+    void uploadActiveRecording({ ...lead, leadId: !test ? leadId : "" }).catch(() => {});
     return `Sent to the Galaxy Toyota team${ref ? ` (reference ${ref})` : ""}. Tell the customer in one short sentence that the team will call them soon on the number ending ${lead.mobile!.slice(-4)}.`;
   }
   return "Unknown tool.";

@@ -24,6 +24,10 @@ export class NehaVoice {
   static LEAD = 0.15;
   /** The voice before the delay, for the lips. */
   get analyser(): AnalyserNode { return this.an; }
+  /** The Web Audio context her voice plays in (shared by the Hyryder call recorder). */
+  get context(): AudioContext { return this.ctx; }
+  /** Her audible voice, after the lip-sync delay and mute/duck: what the caller actually hears. */
+  get recordTap(): AudioNode { return this.gain; }
   private buf = new Float32Array(512);
   private next = 0;
   private sources = new Set<AudioBufferSourceNode>();
