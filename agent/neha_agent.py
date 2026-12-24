@@ -129,6 +129,9 @@ class SarvamSTT(lk_stt.STT):
             raise
         except Exception as e:
             raise APIConnectionError(f"sarvam stt: {type(e).__name__}") from e
+        # Silence and traffic can be misclassified as unrelated languages.
+        if float(j.get("language_probability") or 0) < 0.8 and str(j.get("language_code") or "").split("-")[0] not in ("", "unknown", "hi", "en"):
+            j["transcript"] = ""
         return lk_stt.SpeechEvent(type=lk_stt.SpeechEventType.FINAL_TRANSCRIPT,
                                   alternatives=[lk_stt.SpeechData(text=str(j.get("transcript", "")).strip(),
                                                                   language=str(j.get("language_code") or "hi-IN"))])
@@ -295,14 +298,174 @@ class Neha(Agent):
         self.room = room
         self.visitor = ""
 
+        self.collecting = False
+        self.awaiting = ""
+        self.known_fields = set()
+        self.hyryder_page = False
+        self.page_rules = instructions
+
+    async def llm_node(self, chat_ctx, tools, model_settings):
+        # The text and speech paths share the same dispatch and consent boundary.
+        msgs = [m for m in chat_ctx.items if getattr(m, "type", "") == "message" and m.role in ("user","assistant")]
+        if msgs and msgs[-1].role == "user":
+            q = (msgs[-1].text_content or "").lower().strip()
+            pending, self.awaiting = self.awaiting, ""
+            answer = re.sub(r"[,.!?।]+", "", q).strip()
+            if pending in ("saved","sent") and answer in {"haan bhej dijiye", "bhej do", "send it", "please send", "yes please", "haan sab sahi hai details team ko bhej dijiye"}:
+                self.awaiting = pending
+                yield "Test details pehle hi local file mein save ho gayi hain." if pending == "saved" else "Details pehle hi bhej di hain."
+                return
+            if self.collecting and self.hyryder_page:
+                yes = answer in {"haan", "yes", "haan ji", "ji haan", "yes please", "haan bhej dijiye", "bhej do", "send it", "please send", "हाँ", "हां"}
+                if pending == "number" and (yes or answer in {"haan number sahi hai", "number sahi hai", "yes correct", "correct"}):
+                    if "name" not in self.known_fields:
+                        yield "Aapka naam kya hai?"
+                        return
+                    if "showroom" not in self.known_fields or "timeline" not in self.known_fields:
+                        yield "Aapka preferred showroom kaunsa hai aur gaadi kab tak lene ka plan hai?"
+                        return
+                    self.awaiting = "send"
+                    yield "May I send these details to the showroom team?" if answer.startswith(("yes","correct")) else "Ye details showroom team ko bhej doon?"
+                    return
+                button = answer == "haan sab sahi hai details team ko bhej dijiye"
+                if button or (pending == "send" and yes):
+                    result = await self.browser("submit_details", {})
+                    if result.startswith(("Sent to", "Already sent")):
+                        self.collecting = False
+                        self.awaiting = "saved" if "TEST-" in result else "sent"
+                        if "TEST-" in result:
+                            yield "Test details local file mein save ho gayi hain. Koi appointment confirm nahi hui."
+                        else:
+                            yield "Details bhej di hain. Appointment showroom confirm karega."
+                    elif result.startswith("Not sent"):
+                        yield "Naam aur mobile number dono chahiye. Pehle details check kar lein."
+                    else:
+                        yield "Submission confirm nahi hua. Kripya details check karein."
+                    return
+            declining = re.search(r"\b(cancel|stop|mat bhej\w*|nahi chahiye|not interested|no thanks|don't book|do not book|don't send|do not send)\b", q)
+            if declining or (self.collecting and re.fullmatch(r"(?:no|nahi|nahin|nahi ji|no thank you)[.! ]*", q)):
+                self.collecting = False
+                if not re.search(r"price|difference|mileage|features|kitna|compare", q):
+                    if re.search(r"cancel|mat bhej|don't send|do not send", q):
+                        yield ("I will stop here. Please contact the showroom to change any existing booking." if is_english(q) and not re.search(r"mat|karo|meri|nahi",q) else "Theek hai, main yahin rukti hoon. Pehle se koi booking hai toh use cancel karne ke liye showroom se baat karein.")
+                    else:
+                        yield "Okay." if is_english(q) else "Theek hai."
+                    return
+            elif (re.search(r"test[ -]?drive|book(?:ing)?|call ?back|price quote|appointment|sales executive|टेस्ट ड्राइव", q)
+                  and not re.search(r"amount|available|kitne|kitna|charge|nahi|don't|not now", q)):
+                self.collecting = True
+            elif len(msgs)>1 and re.fullmatch(r"(?:yes|haan|ji haan|sure|okay)[.! ]*", q) and re.search(
+                    r"test drive|call ?back|appointment|quote", (msgs[-2].text_content or "").lower()):
+                self.collecting = True
+            if self.collecting and self.hyryder_page:
+                # Persist only explicit values; do not let an acknowledgement stand in for a tool call.
+                raw = (msgs[-1].text_content or "").strip()
+                fields = {}
+                if re.search(r"test[ -]?drive",q):
+                    fields["interest"] = "Test drive"
+                rules = {
+                    "name": r"\b(?:mera naam|my name is|naam hai)\s+([a-z][a-z .'-]{1,45}?)(?=\s+(?:hai|and|aur|mobile|phone)\b|[.,;]|$)",
+                    "budget": r"\b(?:budget(?: is| hai)?\s*)?((?:\d+(?:\.\d+)?\s*[-–]\s*)?\d+(?:\.\d+)?\s*(?:lakh|lac)s?)\b",
+                    "appointment": r"\b((?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|tomorrow|kal))\b",
+                    "showroom": r"\b(dwarka|motinagar|chattarpur|shalimar|najafgarh|narela|okhla|mundka|rajapuri|lajpatnagar)\s+showroom\b",
+                    "variant": r"\b((?:hybrid |cng )?[esgv](?: at| dt)?)\s+variant\b",
+                    "fuel": r"\b(petrol|hybrid|cng|neodrive)\b",
+                }
+                if not re.search(r"\b(or|ya|versus|vs|nahi|not|maybe|compare|difference|price|offer)\b|\?",q):
+                    for k,pattern in rules.items():
+                        m = re.search(pattern,raw,re.I)
+                        if m:
+                            fields[k] = m[1].strip()
+                mobile = re.search(r"(?<!\d)(?:\+?91[ -]?|0)?([6-9](?:[ -]?\d){9})(?!\d)",raw)
+                if mobile and not re.search(r"\b(wrong|galat|not|nahi)\b",q):
+                    fields["mobile"] = re.sub(r"\D","",mobile[1])
+                if fields:
+                    result = await self.browser("fill_details",fields)
+                    if "Noted on the customer's screen" in result:
+                        en = is_english(q) and not re.search(r"\b(naam|hai|chahiye|karni|mera|karo|sirf|ko)\b",q)
+                        missing = result.partition("Still needed:")[2].split(".")[0]
+                        if "name" in missing:
+                            yield "What is your name?" if en else "Aapka naam kya hai?"
+                            return
+                        if "mobile" in missing and not re.search(r"\b(mobile|number|phone)\b.*\d",q):
+                            yield "Please share your ten digit mobile number." if en else "Aapka das ankon ka mobile number kya hai?"
+                            return
+                        if "mobile" in fields:
+                            digits = fields["mobile"]
+                            self.awaiting = "number"
+                            num = " ".join(digits[:5]) + ", " + " ".join(digits[5:])
+                            yield ("Is this number correct? " if en else "Kya ye number sahi hai? ") + num + "."
+                            return
+            if self.collecting and re.search(r"\b(mobile|phone|number|contact)\b",q):
+                number = re.search(r"\+?\d[\d -]*",q)
+                if number and not re.fullmatch(r"(?:91|0)?[6-9]\d{9}",re.sub(r"\D","",number[0])):
+                    yield ("Please repeat your ten digit mobile number." if is_english(q) else "Mobile number das ankon ka hona chahiye. Kripya poora number dobara bataiye.")
+                    return
+            if not self.collecting and self.hyryder_page:
+                reply = self.guidance(q)
+                if reply:
+                    yield reply
+                    return
+        if not self.collecting:
+            tools = [tool for tool in tools if getattr(tool, "id", getattr(tool, "name", "")) not in ("fill_details","submit_details")]
+        async for delta in Agent.default.llm_node(self, chat_ctx, tools, model_settings):
+            yield delta
+
+    def guidance(self, q: str) -> str:
+        # Short, non-binding answers to common advisory intents. No invented quotes.
+        en = is_english(q) and not re.search(r"\b(kaunsi|milta|hogi|kitne|pata|gaadi|aap|chahiye|batao|hai|hain|bataiye|liye|karo|padegi)\b",q)
+        def say(hi, english):
+            return english if en else hi
+        if re.search(r"\b(booking amount|booking fee|booking deposit)\b",q):
+            return say("Booking amount showroom team se confirm karna hoga. Aap kaunsa variant dekh rahe hain?", "The showroom needs to confirm the booking amount. Which variant are you considering?")
+        if re.search(r"\bsafety\b",q) and "6 airbags" in self.page_rules.lower():
+            return say("Hyryder mein chhe airbags hain. Baaki safety features variant ke hisaab se showroom se confirm karne honge.", "The Hyryder has six airbags. The showroom can confirm other safety features by variant.")
+        if re.search(r"\b(down ?payment|emi|interest rate)\b",q):
+            return say("EMI aur down payment finance team confirm karegi. Aap kaunsa variant dekh rahe hain?", "Our finance team can confirm the down payment and EMI. Which variant are you considering?")
+        if re.search(r"\b(offers?|discounts?|benefits?)\b", q) and "exchange" not in q:
+            if re.search(r"benefits up to\s*₹3 lakh",self.page_rules,re.I):
+                return say("Page par teen lakh rupaye tak ke benefits ka zikr hai. Aaj ka offer aur aapki eligibility showroom confirm karega.", "The page advertises benefits up to three lakh rupees. The showroom must confirm current validity and eligibility.")
+            return say("Aaj ka offer showroom se confirm karna hoga.", "The showroom needs to confirm today's offer.")
+        if re.search(r"\b(connected features|connectivity|carplay|android auto)\b",q):
+            return say("Connected features variant ke hisaab se showroom se confirm karne honge. Aap kaunsa variant dekh rahe hain?", "The showroom can verify connectivity by variant. Which one are you considering?")
+        if re.search(r"hybrid",q) and re.search(r"petrol|neodrive|neo drive",q):
+            return say("NeoDrive petrol mein mild hybrid assist hai. Strong hybrid mein electric motor se city traffic mein petrol bach sakta hai. Aap roz kitne kilometre chalaate hain?", "NeoDrive uses mild hybrid assistance. The strong hybrid can save fuel in city traffic. How far do you drive daily?")
+        if re.search(r"\b(vs\.?|versus|compare|comparison)\b",q) and re.search(r"creta|vitara|seltos|brezza|innova",q):
+            return say("Hyryder ka strong hybrid shehar mein fuel bachane mein madad karta hai. Doosri gaadi ke exact specs mere paas nahi hain. Aap mileage compare karna chahenge ya space?", "The Hyryder strong hybrid can save fuel in city traffic. I don't have verified figures for the other car. Is mileage or space your priority?")
+        if re.search(r"\b(on[- ]?road|price|booking|test drive|mileage|exchange|insurance|service|features)\b",q):
+            return ""
+        if re.search(r"family|parivaar", q):
+            return say("Family ke liye pehle seating dekhte hain. Aapke saath aam taur par kitne log safar karte hain?", "How many people usually travel together in your family?")
+        if re.search(r"daily|office|commute",q):
+            return say("Office ke liye running cost dekhte hain. Roz kitne kilometre ka aana jaana hai?", "For commuting, running cost matters. How far is your daily round trip?")
+        if re.search(r"long[- ]distance|highway|long trip",q):
+            return say("Lambe safar ke liye comfort aur luggage space zaroori hain. Aksar kitne log saath jaate hain?", "For long trips, comfort and luggage space matter. How many people normally travel together?")
+        if re.search(r"low[- ]maintenance|maintenance cost",q):
+            return say("Service ka kharcha usage par depend karta hai. Aap mahine mein kitne kilometre chalate hain?", "Service costs depend on usage. How many kilometres do you drive per month?")
+        if re.search(r"\b(budget|lakh|lac)\b",q) and re.search(r"\d|das|baarah|barah",q):
+            return say("Aapke budget mein insurance aur registration bhi shaamil hain, ya aap ex showroom price dekh rahe hain?", "Does your budget include insurance and registration, or is it for the ex-showroom price?")
+        if re.search(r"pata nahi|suggest|recommend|best variant|best option",q):
+            return say("Chaliye, use ke hisaab se chunate hain. Aap zyada shehar mein chalate hain ya highway par?", "Do you drive mostly in the city or on highways?")
+        return ""
+
     async def browser(self, name: str, args: dict) -> str:
         """Runs a tool in the visitor's browser (same code as the other engines) and returns what the model should know."""
+        if name in ("fill_details", "submit_details") and not self.collecting:
+            return "No lead requested. Answer the question without asking for contact details."
         if not self.visitor:
             return "The customer's screen is not connected. Offer a callback from the team."
         try:
-            return await self.room.local_participant.perform_rpc(
+            result = await self.room.local_participant.perform_rpc(
                 destination_identity=self.visitor, method="neha.tool",
                 payload=json.dumps({"name": name, "args": args}), response_timeout=15.0)
+            if name == "fill_details" and "Noted on the customer's screen" in result:
+                for field in ("name", "mobile", "showroom", "timeline"):
+                    label = "buying timeline" if field == "timeline" else field
+                    if label + " = " in result:
+                        self.known_fields.add(field)
+                if "mobile = " in result:
+                    self.awaiting = "number"
+            return result
         except Exception as e:
             log.warning("tool %s failed: %s", name, type(e).__name__)
             return "The dealership data could not be reached right now. Offer a callback from the team."
@@ -348,7 +511,15 @@ class Neha(Agent):
             if getattr(item, "type", "") == "message" and item.role == "assistant" and (item.text_content or "").strip():
                 last = item.text_content.lower()
                 break
-        if not re.search(r"bhej|send|team ko", last):
+        turns = [m for m in self.chat_ctx.items if getattr(m, "type", "") == "message" and m.role in ("user", "assistant")]
+        answer = (turns[-1].text_content or "").strip().lower() if turns and turns[-1].role == "user" else ""
+        words = re.sub(r"[ ,.!?।]+", " ", answer).strip().split()
+        yes = set("haan haanji ha han yes ok okay sure bilkul ahead हाँ हां".split())
+        action = set("bhej send भेज".split())
+        allowed = yes | action | set("ji please it do go dijiye deejiye de karo kar sakte hain theek hai जी दीजिए दो".split())
+        consent = bool(set(words) & yes or (set(words) & action and len(words) > 1))
+        asked = re.search(r"bhej|send|भेज", last) and re.search(r"team|details|जानकारी|डिटेल", last)
+        if not (asked and consent and set(words) <= allowed and not re.search(r"already sent|bhej diya|sent to", last)):
             return ("Not sent yet. First ask the customer in one short line: 'Ye details team ko bhej doon?' and wait for "
                     "their yes; only then call submit_details.")
         return await self.browser("submit_details", {})
@@ -383,7 +554,7 @@ server = AgentServer(num_idle_processes=1, load_threshold=0.98, initialize_proce
 
 
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.45, activation_threshold=0.6)
+    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.45, min_speech_duration=0.18, activation_threshold=0.72)
     try:  # loading it inside a call costs ~2.6 s
         from livekit.plugins import noise_cancellation  # noqa: F401
     except Exception:
@@ -526,9 +697,19 @@ async def entrypoint(ctx: JobContext) -> None:
 
     async def begin(kind: str, chat_ctx: llm.ChatContext | None = None) -> None:
         n = make_neha(chat_ctx)
+        n.hyryder_page = car == "offer_hyryder"
+        n.collecting = kind == "s2s"
         n.visitor = state["neha"].visitor if state["neha"] else ""
         sess = s2s_session() if kind == "s2s" else pipeline_session()
         sess.on("error", on_error)
+        if kind != "s2s":
+            def timing(ev):
+                m = ev.metrics
+                for key in ("ttft", "ttfb", "end_of_utterance_delay", "transcription_delay"):
+                    value = getattr(m, key, None)
+                    if isinstance(value, (int, float)):
+                        log.info("timing %s %s %.3f", type(m).__name__, key, value)
+            sess.on("metrics_collected", timing)
         await sess.start(agent=n, room=ctx.room, room_options=room_options)
         state.update(session=sess, neha=n, kind=kind)
         log.info("brain: %s", kind)

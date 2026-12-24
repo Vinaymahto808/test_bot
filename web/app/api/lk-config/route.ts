@@ -33,11 +33,13 @@ const VOICE_RULES =
 const FILL_DETAILS = {
   name: "fill_details",
   description:
-    "Call this AT ONCE every time the customer says any of their details (even one), with only the fields you heard. " +
+    "Only after explicit interest in a booking, test drive, quote or callback, record their details with only the fields you heard. " +
     "It writes them on the customer's screen while you talk. Returns what is still needed.",
   parameters: {
     type: "object",
     properties: {
+      variant: { type: "string" }, budget: { type: "string" }, fuel: { type: "string" },
+      appointment: { type: "string", description: "Requested appointment date or time, never a confirmed slot" },
       interest: { type: "string", enum: INTERESTS },
       name: { type: "string", description: "The customer's name as they said it" },
       mobile: { type: "string", description: "Their 10-digit mobile number, digits only" },
@@ -61,11 +63,12 @@ export async function GET(req: Request) {
   if (!agentAllowed(req)) return errorResponse(403, "Not allowed.");
   const car = (new URL(req.url).searchParams.get("car") || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40);
   const instructions =
-    promptFor(car).replace(/You are a helpful, friendly AI assistant[\s\S]*?(?=THIS PAGE:|When the conversation starts)/, "")
+    promptFor(car).replace(/7\.99[^\n]*?Finance team confirms\./g, "Ask finance team to confirm EMI and down payment.").replace(/You are a helpful, friendly AI assistant[\s\S]*?(?=THIS PAGE:|When the conversation starts)/, "")
       // 2026-12-23 speed: the agent's words are spoken by Sarvam, so the accent paragraph (for Gemini's own voice) and
       // the first-message line (the agent greets by itself) only cost tokens here
       .replace(/Your voice and accent:[\s\S]*?news reader\.\s*/, "")
       .replace(/When the conversation starts, your first message is exactly: "[^"]*"\s*/, "") +
-    VOICE_RULES + DETAILS_RULES;
+    VOICE_RULES + DETAILS_RULES +
+    "\nPRIORITY: Keep Hinglish for Hindi or mixed input. Ask ONE useful clarification for advice (budget on-road or ex-showroom, daily km, seats, or transmission). Remember the budget. Never push test drives after every answer. No unsupported best or lowest maintenance claims. For comparisons give a practical tradeoff. Do not add numbers to advice. Never guess safety equipment. Finance, EMI, down payment, stock and active offers need confirmation. Never quote unverified interest, tenure or down payment. Give offer ceiling only as advertised, subject to eligibility and current showroom confirmation. Never assume gender. No submission without a fresh explicit yes.";
   return noStoreJson({ instructions, greeting: greetingFor(car), fill_details: FILL_DETAILS });
 }

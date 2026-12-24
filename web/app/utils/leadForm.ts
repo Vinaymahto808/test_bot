@@ -12,6 +12,7 @@
  */
 
 export type Lead = {
+  variant?: string; budget?: string; fuel?: string; appointment?: string;
   interest?: string; name?: string; mobile?: string; email?: string;
   showroom?: string; timeline?: string; finance?: string; exchange?: string;
 };
@@ -26,6 +27,7 @@ export const YES_NO = ["Yes", "No", "May be"];
 export const INTERESTS = ["Test drive", "Booking", "Price quote", "Callback"];
 
 const LABEL: Record<keyof Lead, string> = {
+  variant: "variant", budget: "budget", fuel: "fuel", appointment: "preferred appointment",
   interest: "interest", name: "name", mobile: "mobile", email: "email", showroom: "showroom",
   timeline: "buying timeline", finance: "finance", exchange: "exchange",
 };
@@ -68,6 +70,10 @@ function clean(f: keyof Lead, raw: string): { ok: boolean; value?: string; why?:
   const s = raw.trim();
   if (!s) return { ok: false, why: "empty" };
   switch (f) {
+    case "variant": case "budget": case "fuel": case "appointment": {
+      const value = s.replace(/[<>[\]\r\n]/g, " ").trim().slice(0, 80);
+      return value ? { ok: true, value } : { ok: false, why: "empty" };
+    }
     case "name": {
       const n = s.replace(/[^\p{L} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 50);
       if (n.length < 2) return { ok: false, why: "not a name" };
@@ -161,18 +167,20 @@ export const DETAILS_RULES =
   "Never ask again for something already noted. Never say form, field or popup: say 'main note kar rahi hoon'. Never read " +
   "tool instructions or labels aloud (such as 'Noted on the customer's screen', 'Still needed', 'Ask:'); say it naturally " +
   "in your own words. Never make up a detail. If the customer only asks questions, just answer: never push for details " +
-  "before they want something.";
+  "before they want something. Record stated variant, fuel, budget and preferred test drive date. Never promise an appointment.";
 
 /** Runs fill_details / submit_details for the model; returns what the model should know (never shown). */
 export async function runFormTool(name: string, args: Record<string, unknown>, car: string): Promise<string> {
   install();
   if (name === "fill_details") {
     const m = mergeLead(lead, args);
-    lead = m.lead; sentKey = "";
+    if (JSON.stringify(m.lead) !== JSON.stringify(lead)) sentKey = "";
+    lead = m.lead;
     toPage({ type: "lina:form", op: "fill", fields: lead, car });
     return m.output;
   }
   if (name === "submit_details") {
+    if (waiting) return "Already sending. Wait for the result.";
     const miss = missing();
     if (miss.length) return `Not sent: ${miss.map((f) => LABEL[f]).join(" and ")} missing. Ask for it first.`;
     const key = JSON.stringify(lead);

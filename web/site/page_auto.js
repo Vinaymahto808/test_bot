@@ -395,7 +395,7 @@
   // the lead through /lina/api/lead (Bitrix). Tap a value to correct it.
   var fm = null, fmData = {}, fmShown = {}, fmMin = false, fmState = "", fmTimer = 0;
   var FM_ROWS = [["interest", "Interest"], ["name", "Naam"], ["mobile", "Mobile"], ["email", "Email"], ["showroom", "Showroom"],
-    ["timeline", "Kab tak"], ["finance", "Finance"], ["exchange", "Exchange"]];
+    ["variant", "Variant"], ["budget", "Budget"], ["fuel", "Fuel"], ["appointment", "Preferred date"], ["timeline", "Kab tak"], ["finance", "Finance"], ["exchange", "Exchange"]];
   var FM_CAR = { uchyryder: "Urban Cruiser Hyryder", hyryder: "Urban Cruiser Hyryder" };
   var ICON_OK = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#16a34a"/><path d="m7 12.5 3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   css.textContent +=
@@ -445,10 +445,11 @@
     fm.querySelector(".av").src = PHOTO;
     fm.querySelector(".fh b").textContent = NAME + " · aapki details";
     fm.querySelector(".fm").onclick = function (e) { e.stopPropagation(); fmMinimise(true); };
-    fm.addEventListener("click", function () { if (fmMin) fmMinimise(false); });
+    fm.addEventListener("click", function () { if (fm.classList.contains("min")) { fm._expanded = true; fmMinimise(false); } });
     document.body.appendChild(fm);
   }
   function fmMinimise(on) {
+    if (on) fm._expanded = false;
     fmMin = on; if (!fm) return;
     fm.classList.toggle("min", on);
     var n = FM_ROWS.filter(function (r) { return fmData[r[0]] && r[0] !== "interest"; }).length;
@@ -507,6 +508,9 @@
   function posForm() {
     posCall();
     if (!fm || !panel) return;
+    fm.style.maxHeight = "";
+    fm.style.overflowY = "";
+    fm.classList.toggle("min", fmMin);
     var r = panel.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, st = fm.style;
     st.right = "auto"; st.top = "auto";
     var onLeft = r.left + r.width / 2 < W / 2;
@@ -524,6 +528,12 @@
       var room = r.top - 8 - (visTop() + 6);
       if (!fm.classList.contains("min")) fm._fullH = fm.offsetHeight;    // its full height, measured while full
       var tight = (fm._fullH || 0) > room;
+      if (tight && fm._expanded && !fmMin) {
+        st.maxHeight = Math.max(100, Math.floor((H - visTop()) * 0.68)) + "px";
+        st.overflowY = "auto";
+        st.bottom = Math.max(0, H - visTop() - fm.offsetHeight - 8) + "px";
+        return;
+      }
       fm.classList.toggle("min", fmMin || tight);
       if (!fmMin && tight) st.width = "auto";
       var maxBottom = H - visTop() - fm.offsetHeight - 6;

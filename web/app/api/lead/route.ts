@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   // the same shape as the website form's own lead (read from GT's Bitrix 2026-12-23): "New <car> Enquiry - <name>",
   // source Landing Pages, "Source URL: ..." in the comments, and GT's model / enquiry / showroom / exchange / finance fields
   const finance = oneOf(YES_NO, l.finance), exchange = oneOf(YES_NO, l.exchange), timeline = oneOf(TIMELINES, l.timeline);
-  let uf: Record<string, string> = { [UF.formName]: "Neha AI Voice Form" };
+  const uf: Record<string, string> = { [UF.formName]: "Neha AI Voice Form" };
   if (hook) {
     try {
       const e = await enums();
@@ -119,6 +119,8 @@ export async function POST(req: Request) {
       ...(page ? [`Source URL: [url=${page}]${page}[/url]`] : []),
       "Form: filled by voice with Neha (AI assistant on the website)",
       `Interest: ${interest}`, `Car: ${car}`,
+      ...(["variant", "budget", "fuel", "appointment"] as const).flatMap(k =>
+        l[k] ? [k + " - " + String(l[k]).replace(/[<>[\]\r\n]/g, " ").slice(0, 80)] : []),
       `Showroom: ${showroom || "-"}`,
       `Buying timeline: ${timeline || "-"}`,
       `Finance: ${finance || "-"}`, `Exchange: ${exchange || "-"}`,
