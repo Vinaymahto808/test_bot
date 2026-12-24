@@ -110,15 +110,31 @@ export function mergeLead(cur: Lead, args: Record<string, unknown>): { lead: Lea
   }
   if (!l.interest) l.interest = INTERESTS[0];
   const miss = missing(l);
-  const output = [
+  const gotMobile = got.some((g) => g.startsWith("mobile"));
+  const mob = l.mobile?.replace(/(\d{5})(\d{5})/, "$1 $2") || "";
+  const parts = [
     got.length ? `Noted on the customer's screen: ${got.join(", ")}.` : "",
     ...notes,
-    miss.length ? `Still needed: ${miss.map((f) => LABEL[f]).join(" and ")}.` : "Name and mobile are there.",
-    !miss.length && notAsked(l).length ? `If not asked yet, ask once in one short question: ${notAsked(l).join(" and ")}.` : "",
-    got.some((g) => g.startsWith("mobile")) ? "Read the mobile number back in two groups of five digits to confirm it." : "",
-    !miss.length ? "When it is confirmed, ask: Ye details team ko bhej doon? On yes call submit_details." : "",
-  ].filter(Boolean).join(" ");
-  return { lead: l, output };
+  ];
+  if (gotMobile) {
+    // Owner 2026-12-24: "mobile no ak hi bol rhi h, customer se nhi puch rha h". A hint buried in the same sentence
+    // as the next question got ignored: she stated the number once and moved on. Make confirmation its own step,
+    // with exact words and an explicit stop, so she always asks the customer to confirm.
+    parts.push(
+      `MOBILE CONFIRMATION (do this NOW, and nothing else in this turn): read the number back in two groups of five ` +
+      `digits as "${mob}" and ask directly: "Maine ${mob} note kiya hai. Kya ye mobile number sahi hai?" ` +
+      `Then STOP and wait for the customer to say yes or no. Do NOT ask the showroom, the buying timeline, or ` +
+      `'Ye details team ko bhej doon?' in this turn, and do NOT call submit_details yet.` +
+      (miss.length ? ` After they confirm, ask for ${miss.map((f) => LABEL[f]).join(" and ")}.` : ""),
+    );
+  } else if (miss.length) {
+    parts.push(`Still needed: ${miss.map((f) => LABEL[f]).join(" and ")}. Ask for that now in one short question.`);
+  } else if (notAsked(l).length) {
+    parts.push(`Now ask once in one short question: ${notAsked(l).join(" and ")}.`);
+  } else {
+    parts.push(`Ask: Ye details team ko bhej doon? On yes call submit_details.`);
+  }
+  return { lead: l, output: parts.filter(Boolean).join(" ") };
 }
 export function leadMissing(l: Lead): string[] { return missing(l).map((f) => LABEL[f]); }
 
@@ -134,12 +150,18 @@ export function applyLead(l: Lead, car: string) {
 /** The details rule, the same for both engines. */
 export const DETAILS_RULES =
   "\n\nDETAILS: when the customer wants a test drive, booking, price quote or a call back, or agrees to share details, take " +
-  "them by voice, one short question at a time: name, then 10-digit mobile number (both needed); then in ONE question the " +
-  "nearest showroom and when they plan to buy; finance and exchange only if they come up. Every time they say a detail, " +
-  "call fill_details at once with just that, and follow what it returns. Never ask again for something already noted. " +
-  "Never say form, field or popup: say 'main note kar rahi hoon'. Never make up a detail. When name and mobile are " +
-  "confirmed ask 'Ye details team ko bhej doon?'; only on yes call submit_details, then say what it returns. If the " +
-  "customer only asks questions, just answer: never push for details before they want something.";
+  "them by voice, ONE SHORT QUESTION AT A TIME, in this order: (1) name, (2) 10-digit mobile number, (3) read the mobile " +
+  "number back in two groups of five digits and ask the customer directly 'Kya ye mobile number sahi hai?', (4) only after " +
+  "they say yes, ask in ONE question the nearest showroom and when they plan to buy, (5) only then ask 'Ye details team ko " +
+  "bhej doon?' and on yes call submit_details, then say what it returns. Finance and exchange only if they come up. " +
+  "Every time they say a detail, call fill_details at once with just that, and follow what it returns; its instructions " +
+  "override anything else. CRITICAL: in the turn where you read back a mobile number, ask ONLY for its confirmation — " +
+  "never add the showroom, buying timeline or 'bhej doon' question in that same reply, and never call submit_details. " +
+  "If they say the number is wrong, update it with fill_details and read back the corrected number for confirmation again. " +
+  "Never ask again for something already noted. Never say form, field or popup: say 'main note kar rahi hoon'. Never read " +
+  "tool instructions or labels aloud (such as 'Noted on the customer's screen', 'Still needed', 'Ask:'); say it naturally " +
+  "in your own words. Never make up a detail. If the customer only asks questions, just answer: never push for details " +
+  "before they want something.";
 
 /** Runs fill_details / submit_details for the model; returns what the model should know (never shown). */
 export async function runFormTool(name: string, args: Record<string, unknown>, car: string): Promise<string> {
